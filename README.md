@@ -1,797 +1,134 @@
-# 为爱鼓掌 VPN
+# VPN
 
-A self-hosted VPN system for macOS, built on [sing-box](https://github.com/SagerNet/sing-box) with a multi-path transport architecture designed to be resilient against GFW deep-packet inspection and IP blocking.
+把家里的 Mac 当服务器，让在中国的朋友用**用户名和密码**登录，以美国家庭宽带的 IP 上网和打美服游戏。
+
+- **低延迟**：流量走 [Hysteria 2](https://github.com/apernet/hysteria)（基于 QUIC，原生转发 UDP，专门为丢包严重的跨国线路设计），在 Mac 上原生运行，不经过虚拟机。
+- **用户名密码登录**：朋友在 Windows 上打开登录器，输入用户名和密码，点「连接」。
+- **好管理**：网页面板里加人、删人、停用、限流量、设到期、看谁在线、踢下线。
+
+## 用了什么
+
+转发流量的部分全部是成熟的开源软件，原样使用官方发布版，没有改动：
+
+| 部分 | 用的是 | 说明 |
+|---|---|---|
+| 服务端转发 | Hysteria 2 官方版 | 版本和校验值固定在 `scripts/deploy.sh` |
+| 客户端转发 | sing-box 官方版 | 版本和校验值固定在 `client/build.sh` |
+| 进程守护 | macOS 自带的 launchd | 开机自启、崩溃自动拉起 |
+
+本仓库自己写的只有两层薄胶水，都不碰流量：
+
+| 部分 | 做什么 |
+|---|---|
+| `server/`：管理面板 | 通过 Hysteria 官方的 HTTP 认证接口回答「这个用户名密码能不能进」，通过官方的 Traffic Stats API 记流量、看在线、踢人。账号存在一个 JSON 文件里，没有数据库。 |
+| `client/`：Windows 登录器 | 显示登录窗口，按用户名密码生成 sing-box 配置，启动和停止 sing-box。 |
+
+之所以要写这两层：成熟的面板（3x-ui、h-ui 等）不支持 macOS，放进虚拟机会让游戏流量多绕一层；而现成的 Windows 客户端都是「粘贴链接」，没有用户名密码登录框。
 
 ```
-                    ┌─────────────────────────────┐
-                    │     Cloudflare CDN/Tunnel    │
-                    │  (hides server IP, standard  │
-                    │   CA cert, no GFW target)    │
-                    └────────┬────────────-────────┘
-                             │ HTTPS (standard port 443)
-                 ┌───────────▼───────────────────┐
-[macOS Client]   │   Go Auth Server  :443        │   ──manages──►  [sing-box]
-  sing-box TUN   │   PostgreSQL + Redis           │                   :8443 VLESS+Reality
-  kill switch    │   admin dashboard              │                   :8888 VLESS+WS
-  auto-update    │   per-user limits + quotas     │
-  cert pinning   └───────────────────────────────┘
-       │                                                    ▲
-       │ Path A: VLESS+Reality (direct, no CDN)             │
-       │   Client → Server IP :8443                         │
-       │   Looks like www.apple.com TLS to any observer     │
-       │                                                     │
-       │ Path B: VLESS+WebSocket via CDN (fallback)          │
-       └──► Client → Cloudflare CDN :443 ──► Server :8888 ──┘
-            Standard TLS (Cloudflare cert)
+朋友的 Windows                              家里的 Mac
+┌───────────────────────────┐              ┌──────────────────────────────────┐
+│ VPN.exe（登录窗口）        │              │ Hysteria 2  ← UDP 443            │
+│   └ sing-box（虚拟网卡）───┼── QUIC/UDP ──┼→   │  认证回调      流量统计      │
+└───────────────────────────┘              │    ▼                ▲            │
+                                           │ vpn-server（管理面板，:28080）    │
+                                           └──────────────────────────────────┘
 ```
 
-The client automatically picks the faster of the two VPN paths using `urltest`. When the direct IP is blocked, traffic transparently switches to the CDN path.
+## 首次部署
 
-**Go server performance vs previous Python/FastAPI:**
+在开发机上操作，需要装有 Go，并且能 SSH 到 Mac。
 
-| Metric | Python | Go |
-|--------|--------|----|
-| Memory | ~120 MB | ~18 MB |
-| Auth p99 latency | ~8 ms | ~0.8 ms |
-| Startup time | ~1.8 s | ~45 ms |
-| Deployment | runtime + pip deps | single static binary |
+1. 在仓库根目录建一个 `.env`（不进仓库）：
 
----
+   ```
+   VPN_SSH=用户@服务器地址        # 走 Tailscale 就填 Tailscale 地址
+   VPN_PUBLIC_HOST=家里的公网IP   # 或者一个指向家里的域名
+   ```
 
-## Features
+2. 运行 `bash scripts/deploy.sh`。它会构建面板、上传官方 Hysteria、装成两个开机自启的服务、逐项检查是否真的起来了，然后打出客户端压缩包 `client/dist/VPN.zip`。
 
-- **Named users + device registration** — users need an admin-issued code to register a new Mac
-- **JWT authentication** — 15-minute access tokens, 24-hour refresh tokens, stored in macOS Keychain
-- **Per-user speed limits** — configurable upload/download limits (Kbps) per user, enforced by sing-box
-- **Per-user traffic quotas** — daily/weekly/monthly data caps; auto-disconnects when exceeded, resets at next period
-- **Real-time policy push** — admin changes take effect within 30 seconds; client polls `/status` and shows updated limits immediately
-- **Admin dashboard** — create/disable users, kick sessions, generate registration codes, set speed limits and quotas, view logs and traffic (HTMX + Tailwind, LAN-only, all actions use HTML modals — no native browser dialogs)
-- **Domain access log** — every domain/IP a user visits is recorded via Clash API polling, aggregated by hour, retained 90 days
-- **Kill switch** — if VPN drops unexpectedly, all internet traffic is blocked until the user reconnects or explicitly restores
-- **In-app auto-update** — when the server rejects an outdated client (HTTP 426), the app downloads the new zip, shows a progress bar, replaces itself, and relaunches — no browser required
-- **Certificate pinning** — client verifies the server's self-signed cert by SHA-256 fingerprint when connecting directly; CDN path uses standard CA validation (Cloudflare certificate)
-- **Client version gate** — server rejects outdated clients with HTTP 426 and serves the upgrade zip at `/download/client`
-- **Menu bar stats** — shows upload/download speed, quota usage (e.g. `345G/1024G`), time until next reset, and server latency (TCP ping)
-- **i18n** — client UI supports English and Simplified Chinese; follows system locale, falls back to English
-- **GeoIP** — login country and city recorded per session (MaxMind GeoLite2)
-- **CI/CD** — GitHub Actions builds both the Go server and the client zip on every push to `main`
+3. **在路由器上加一条端口转发**：UDP 443 → Mac 的局域网 IP 的 443。只需要这一条，而且必须是 UDP。
 
----
+4. 管理员初始密码保存在 Mac 的 `~/vpn-server/data/ADMIN_PASSWORD.txt`，看完删掉这个文件，然后进面板改密码。
 
-## Architecture Overview
+5. 打开管理面板：`http://<Mac 的局域网或 Tailscale 地址>:28080`。面板不对公网开放。
 
-### Ports
+## 日常使用
 
-| Port | Service | Notes |
-|------|---------|-------|
-| `443` | Auth HTTP server (HTTPS) | Standard port; Cloudflare Tunnel forwards here |
-| `8443` | sing-box VLESS+Reality | WAN-exposed; router NATs from `WAN:8443 → server:8443` |
-| `8888` | sing-box VLESS+WebSocket | Plain HTTP (Cloudflare terminates TLS); router NATs from `WAN:8888 → server:8888` |
-| `9090` | sing-box Clash API | LAN only; polled by auth server for traffic stats |
+**加一个朋友**：面板里点「添加用户」，把 `client/dist/VPN.zip` 连同用户名、密码发给对方。压缩包里有给对方看的 `使用说明.txt`。压缩包对所有人都一样，里面不含任何账号。
 
-### Connection Flow
+**更新**：改完代码再跑一次 `bash scripts/deploy.sh`。更新只重启面板，不重启 Hysteria，正在打游戏的人不会掉线。只改了客户端的话，运行 `cd client && bash build.sh` 重新打包。
 
-**Auth (login / connect):**
-1. Client tries the CDN URL (`cdn_auth_url`) first — standard HTTPS, 12-second timeout.
-2. If CDN is unreachable (network error), client falls back to the direct IP (`auth_url`) with certificate pinning.
-3. On success, the server returns VPN config including WS fallback fields if configured.
+**家里公网 IP 变了**：这会让所有客户端连不上。在 Mac 上改 `~/vpn-server/data/config.json` 里的 `public_host`，重跑 `deploy.sh`，把新的压缩包重新发给大家。想一劳永逸的话，给家里配一个动态域名，把 `public_host` 设成域名。
 
-**VPN traffic:**
-1. Client generates a sing-box config with two outbounds: `reality-direct` (VLESS+Reality to server IP) and `ws-cdn` (VLESS+WebSocket to CDN domain).
-2. A `urltest` outbound selects the lower-latency path, re-checking every 3 minutes.
-3. Route bypass entries prevent the VPN traffic itself from looping back through the tunnel.
+**忘了管理员密码**：在 Mac 上运行 `~/vpn-server/bin/vpn-server passwd --dir ~/vpn-server/data`，然后重跑 `deploy.sh`。
 
----
+**卸载**：`bash scripts/deploy.sh --uninstall`（保留账号数据）。
 
-## Prerequisites
+**备用客户端**：面板里每个用户的「登录信息」下面有一条标准的 `hysteria2://` 链接，可以导入 v2rayN 等第三方客户端（要开 TUN 模式才对游戏生效）。自带的登录器在某台电脑上有问题时可以用它顶上。
 
-### Server (Mac Mini or any macOS/Linux machine)
+## 打游戏与反作弊
 
-| Requirement | Version | Notes |
-|-------------|---------|-------|
-| Go | 1.23+ | `go version` |
-| PostgreSQL | 15+ | `brew install postgresql@15` |
-| Redis | 7+ | `brew install redis` |
-| sing-box | 1.13+ | See below |
-| cloudflared | latest | Cloudflare Tunnel daemon |
-| MaxMind GeoLite2-City.mmdb | any | Free download, see below |
+设计上刻意避开了反作弊系统会检查的所有东西：
 
-### Client build machine (macOS only)
+- **只用系统级虚拟网卡（TUN）**。不注入游戏进程，不 hook，不读写游戏内存，不改游戏文件。对游戏来说，它和公司 VPN、路由器是同一类东西。
+- **不用任何按进程分流的功能**，所以 sing-box 连「查询游戏进程是谁」这种操作都不会做。这一条有自动化测试守着（`TestSingboxConfigShape`）。
+- **不修改数据包内容**，只做加密转发。
+- **出口是真实的家庭宽带 IP**，不是机房 IP。从社区反馈看，暴雪对 VPN 用户的限制主要针对商业 VPN 和机房 IP。
+- **默认「全局」模式**，DNS 和 IPv6 也一并走隧道，游戏服务器从头到尾只看到同一个美国地址。
 
-| Requirement | Version |
-|-------------|---------|
-| Xcode / Swift | 6.2+ (`swift --version`) |
-| macOS SDK | 13.0+ target |
+给朋友的使用建议（已写进 `使用说明.txt`）：先连 VPN 再开战网和游戏；游戏中途不要断开或切换模式；打完先退游戏再断开。同一个账号的登录地在中美之间来回跳，容易触发账号安全验证。
 
----
+需要说清楚的是：这些做法是把风险降到最低，**不是保证**。暴雪没有公开承诺过使用 VPN 不会被处理，其检测规则也不公开。
 
-## Server Setup
+## 安全
 
-### 1. Install sing-box
+- 这个仓库是公开的，所以服务器地址、证书、账号数据、`.env` 都不在仓库里（见 `.gitignore`）。
+- 管理面板只监听在家里的内网，路由器只转发 UDP 443，公网上摸不到面板。
+- 朋友连上以后**访问不了**你家的局域网、Mac 本机的其他服务和 Tailscale 网络，由 Hysteria 的 ACL 拦截（`data/hysteria.yaml`）。
+- VPN 用户的密码以明文存在 Mac 上的 `users.json`（权限 0600），和 Hysteria 自带的 userpass 方式一样。这样你才能随时在面板里查看并转告对方。管理员密码则是加盐哈希。
+- 客户端勾了「记住密码」时，密码用 Windows 的 DPAPI 加密保存，只有同一个 Windows 用户能解开。
+- 所有人的流量都从你家的 IP 出去。只把账号给信得过的人。
+
+## 测试
 
 ```bash
-brew install sing-box
-# or download from https://github.com/SagerNet/sing-box/releases
-sing-box version
+go test ./...                     # 单元测试
+
+# 用真实的 sing-box 校验客户端生成的配置
+SINGBOX_BIN=/path/to/sing-box VPN_RULES_DIR=client/vendor/rules go test ./client/
+
+# 端到端：在本机起真实的 Hysteria 2 + 面板 + 客户端，走完登录、TCP/UDP 转发、
+# 流量统计、停用踢人、断开清理整条链路
+HYSTERIA_BIN=/path/to/hysteria SINGBOX_BIN=/path/to/sing-box RULES_DIR=client/vendor/rules bash scripts/e2e.sh
 ```
 
-### 2. Generate TLS certificate
-
-The client pins the server certificate by SHA-256 fingerprint for direct (non-CDN) connections. Generate a self-signed cert valid for your server's public IP:
-
-```bash
-cd server
-bash gen_certs.sh YOUR_SERVER_IP
-```
-
-This writes `certs/server.crt` and `certs/server.key`, then prints the SHA-256 fingerprint. **Copy that fingerprint** — you need it when building the client (`cert_fingerprint` in `config.json`).
-
-To print the fingerprint later:
-```bash
-openssl x509 -in server/certs/server.crt -fingerprint -sha256 -noout \
-  | sed 's/SHA256 Fingerprint=//' | tr -d ':'
-```
-
-### 3. Generate VLESS Reality key pair
-
-```bash
-sing-box generate reality-keypair
-```
-
-Note the `PublicKey` and `PrivateKey`. Pick a short ID (8 hex chars, e.g. `a1b2c3d4`).
-
-### 4. Configure sing-box server
-
-```bash
-cp server/sing-box-server.example.json server/sing-box-server.json
-```
-
-Edit `server/sing-box-server.json`. The important parts:
-
-```json
-{
-  "inbounds": [
-    {
-      "type": "vless",
-      "tag": "vless-reality-in",
-      "listen": "0.0.0.0",
-      "listen_port": 8443,
-      "users": [{"uuid": "PLACEHOLDER", "flow": "xtls-rprx-vision"}],
-      "tls": {
-        "enabled": true,
-        "server_name": "www.apple.com",
-        "reality": {
-          "enabled": true,
-          "handshake": {"server": "www.apple.com", "server_port": 443},
-          "private_key": "YOUR_PRIVATE_KEY",
-          "short_id": ["YOUR_SHORT_ID"]
-        }
-      }
-    },
-    {
-      "type": "vless",
-      "tag": "vless-ws-in",
-      "listen": "0.0.0.0",
-      "listen_port": 8888,
-      "users": [{"uuid": "PLACEHOLDER"}],
-      "transport": {"type": "ws", "path": "/ws"}
-    }
-  ],
-  "experimental": {
-    "clash_api": {
-      "external_controller": "127.0.0.1:9090",
-      "secret": ""
-    }
-  }
-}
-```
-
-**Notes:**
-- The `users` array is managed automatically — the placeholder UUID is replaced on each user connection.
-- The WS inbound (`vless-ws-in`) has no `tls` block — Cloudflare terminates TLS; sing-box receives plain HTTP.
-- The WS inbound has no `flow` — `xtls-rprx-vision` is incompatible with WebSocket transport.
-
-### 5. Create PostgreSQL database
-
-```bash
-brew services start postgresql@15
-createdb weiai_vpn
-psql weiai_vpn < server/db/schema.sql
-```
-
-### 6. Start Redis
-
-```bash
-brew services start redis
-redis-cli ping   # should print PONG
-```
-
-### 7. Download GeoIP database
-
-1. Create a free MaxMind account at https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
-2. Download **GeoLite2-City.mmdb**
-3. Place it at `server/GeoLite2-City.mmdb`
-
-### 8. Create server config
-
-```bash
-cp server/config.example.yaml server/config.yaml
-```
-
-`config.yaml` full field reference:
-
-```yaml
-database:
-  url: "postgresql://YOUR_USER@localhost/weiai_vpn"
-  pool_size: 10
-
-redis:
-  url: "redis://localhost:6379/0"
-
-server:
-  ip: "YOUR_SERVER_IP"            # public IP written into VLESS configs issued to clients
-  port: 8443                      # sing-box VLESS+Reality listen port
-  auth_port: 443                  # auth HTTP server listen port (standard HTTPS)
-  ws_port: 8888                   # sing-box VLESS+WebSocket listen port (CDN path)
-  ws_fallback_domain: ""          # CDN domain proxying WS traffic, e.g. "vpn.yourdomain.com"
-                                  # Leave empty to disable WS fallback (single-path mode)
-  public_key: "..."               # from: sing-box generate reality-keypair
-  private_key: "..."
-  short_id: "a1b2c3d4"           # 8 hex chars
-  server_name: "www.apple.com"   # SNI masquerade host for Reality
-
-auth:
-  jwt_secret: "32+ random chars"
-  jwt_expiry_minutes: 15
-  refresh_expiry_hours: 24
-
-admin:
-  allowed_lan_prefixes:
-    - "127."
-    - "192.168."
-    - "10."
-    - "172.16."
-  username: "admin"
-  password_hash: ""               # generate below
-
-certs:
-  cert_path: "certs/server.crt"
-  key_path:  "certs/server.key"
-
-sing_box:
-  config_path: "sing-box-server.json"
-  binary_path: "/opt/homebrew/bin/sing-box"   # or: /usr/local/bin/sing-box
-  clash_api_url: "http://127.0.0.1:9090"
-
-geoip:
-  db_path: "GeoLite2-City.mmdb"
-
-log:
-  retention_days: 90
-  max_domains_per_user_per_day: 500
-
-client:
-  min_version: "1.0.0"           # clients older than this get HTTP 426
-  download_url: "https://yourdomain.com/download/client"
-  client_zip_path: "../client/dist/为爱鼓掌.zip"
-```
-
-**Key fields:**
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `server.ip` | Yes | Public IP. Written into `vless_config.server` returned to clients. |
-| `server.port` | Yes | sing-box Reality port. Default `8443`. |
-| `server.auth_port` | No | Auth server HTTPS port. Default `443`. |
-| `server.ws_port` | No | sing-box WebSocket port. Default `8888`. |
-| `server.ws_fallback_domain` | No | CDN hostname for WS path. Leave empty to disable. |
-| `client.download_url` | Yes | URL shown when client is outdated. Use your CDN domain if configured. |
-| `client.client_zip_path` | Yes | Path to `为爱鼓掌.zip` served at `/download/client`. |
-
-Generate admin password hash:
-
-```bash
-htpasswd -bnBC 10 "" yourpassword | tr -d ':\n'
-# or without Apache tools:
-go run golang.org/x/crypto/bcrypt@latest yourpassword
-```
-
-**`config.yaml` is gitignored** — it contains private keys and the password hash. Never commit it.
-
-### 9. Set up Cloudflare Tunnel (optional but recommended)
-
-Cloudflare Tunnel routes HTTPS traffic to your server through Cloudflare's network without exposing your IP. This hides your server's IP address, provides a trusted CA certificate (no custom cert pinning needed on the CDN path), and makes the auth endpoint harder to block.
-
-**Prerequisites:** A Cloudflare account with your domain added (free plan is sufficient).
-
-#### 9a. Install cloudflared
-
-```bash
-brew install cloudflared
-```
-
-#### 9b. Configure tunnel
-
-In the Cloudflare dashboard, go to **Zero Trust → Networks → Tunnels → Create a tunnel**. Copy the tunnel token.
-
-On the server, create a LaunchAgent to run cloudflared continuously:
-
-```xml
-<!-- ~/Library/LaunchAgents/com.cloudflare.cloudflared.plist -->
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>       <string>com.cloudflare.cloudflared</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/opt/homebrew/bin/cloudflared</string>
-    <string>tunnel</string>
-    <string>run</string>
-    <string>--token</string>
-    <string>YOUR_TUNNEL_TOKEN</string>
-  </array>
-  <key>RunAtLoad</key>   <true/>
-  <key>KeepAlive</key>   <true/>
-  <key>StandardOutPath</key> <string>/tmp/cloudflared.log</string>
-  <key>StandardErrorPath</key> <string>/tmp/cloudflared.err</string>
-</dict>
-</plist>
-```
-
-```bash
-launchctl load ~/Library/LaunchAgents/com.cloudflare.cloudflared.plist
-launchctl start com.cloudflare.cloudflared
-```
-
-#### 9c. Configure tunnel hostnames in Cloudflare dashboard
-
-Add two **Public Hostnames** under the tunnel:
-
-| Subdomain | Domain | Service | Notes |
-|-----------|--------|---------|-------|
-| `home` (or any innocuous name) | `yourdomain.com` | `https://localhost:443` | Auth endpoint. Enable **No TLS Verify** in Additional settings → TLS (server uses a self-signed cert). |
-| `api` (or any innocuous name) | `yourdomain.com` | `http://localhost:8888` | WS VPN fallback. Plain HTTP — Cloudflare terminates TLS. |
-
-> **Subdomain naming:** Avoid keywords like `vpn`, `proxy`, `tunnel` in the hostname — these are common GFW keyword-filter targets. Use innocuous names like `home`, `api`, `cdn`.
-
-#### 9d. Update server config
-
-```yaml
-server:
-  ws_fallback_domain: "api.yourdomain.com"   # your WS CDN hostname
-
-client:
-  download_url: "https://home.yourdomain.com/download/client"
-```
-
-#### 9e. Update client config
-
-```json
-{
-  "auth_url": "https://YOUR_SERVER_IP",
-  "cert_fingerprint": "THE_SHA256_FINGERPRINT",
-  "cdn_auth_url": "https://home.yourdomain.com"
-}
-```
-
-### 10. Build the Go server
-
-```bash
-cd server/go
-go build -ldflags="-s -w" -o ../authserver .
-```
-
-This produces a single static binary at `server/authserver` (~25 MB).
-
-### 11. Start sing-box
-
-```bash
-sing-box run -c server/sing-box-server.json
-```
-
-### 12. Start the auth server
-
-```bash
-WEIAI_CONFIG=/path/to/server/config.yaml server/authserver
-```
-
-Verify:
-```bash
-curl -k https://localhost/health
-# {"status":"ok","version":"1.0.0"}
-```
-
-### 13. Run as LaunchAgents (auto-start on login)
-
-Both sing-box and the auth server should run as LaunchAgents so they restart on crash and start at login.
-
-**sing-box:**
-```bash
-cp server/launchagents/com.sing-box.vpn.plist ~/Library/LaunchAgents/
-# Edit the plist — update the sing-box binary path and config path
-launchctl load ~/Library/LaunchAgents/com.sing-box.vpn.plist
-```
-
-**Auth server:**
-```bash
-cp server/launchagents/com.weiai.authserver.plist ~/Library/LaunchAgents/
-# Edit the plist — set WEIAI_CONFIG path
-launchctl load ~/Library/LaunchAgents/com.weiai.authserver.plist
-```
-
-To reload after config changes:
-```bash
-launchctl kickstart -k gui/$(id -u)/com.weiai.authserver
-launchctl kickstart -k gui/$(id -u)/com.sing-box.vpn
-```
-
-### 14. Router port forwarding
-
-On your router, forward these WAN ports to the server's LAN IP:
-
-| WAN Port | LAN Port | Protocol |
-|----------|----------|----------|
-| `443` | `443` | TCP |
-| `8443` | `8443` | TCP |
-| `8888` | `8888` | TCP |
-
-> Port 443 serves the auth HTTPS endpoint directly. If Cloudflare Tunnel is configured, auth traffic arrives from Cloudflare's edge servers rather than client IPs — the router rule is still needed for the fallback direct connection.
-
----
-
-## Upgrading from v1.0.0
-
-If you have an existing database from v1.0.0, run the migration to add speed limit and quota columns:
-
-```bash
-psql weiai_vpn < server/db/migration_001_user_limits.sql
-```
-
-Then rebuild and restart the auth server. No data is lost — the new columns default to `NULL` (unlimited).
-
----
-
-## First User Setup
-
-After the server is running, open `https://YOUR_SERVER_IP/admin` in a browser on your LAN (or `https://localhost/admin` from the server itself).
-
-1. Log in with your admin credentials
-2. Go to **Users → New User**, create a username and password
-3. Click **Reg. Code** next to the user — copy the 8-character code (valid 15 minutes)
-4. Send `为爱鼓掌.zip` and the code to the user
-5. User installs the app, enters their username/password, then the registration code on first launch
-6. Future logins on the same Mac require only username and password
-
----
-
-## Admin Dashboard
-
-The admin dashboard is available at `https://YOUR_SERVER_IP/admin` — **LAN only**. Requests from outside your local network are rejected with HTTP 403.
-
-### User Management (`/admin/users`)
-
-| Action | What it does |
-|--------|-------------|
-| **Create user** | Add username + password; active immediately |
-| **Disable user** | Blocks login; active session is kicked |
-| **Change password** | Takes effect on next login |
-| **Generate code** | 8-char code valid 15 minutes; give it to the user |
-| **Kick** | Force-disconnects the active session |
-| **Limits** | Set per-user upload/download speed cap (Kbps) and data quota (GB/daily/weekly/monthly) |
-| **Delete** | Removes user and all their data (confirmation modal) |
-
-Speed and quota badges are shown inline in the user list. Changes push to the client within 30 seconds via the `/status` polling endpoint.
-
-### Dashboard (`/admin/dashboard`)
-
-Live view of active sessions — who is connected, from where, how long, upload/download. Auto-refreshes every 5 seconds via HTMX.
-
-### Logs (`/admin/logs`)
-
-Browse domain/IP access per user per day. Filter by user and date range.
-
-### Stats (`/admin/stats`)
-
-Daily traffic breakdown per user. Filter by user and time period.
-
----
-
-## Client Build
-
-### 1. Configure the client
-
-```bash
-cp client/Resources/config.example.json client/Resources/config.json
-```
-
-Edit `client/Resources/config.json`:
-
-```json
-{
-  "auth_url": "https://YOUR_SERVER_IP",
-  "cert_fingerprint": "THE_SHA256_FINGERPRINT_FROM_STEP_2",
-  "cdn_auth_url": "https://your-cdn-auth-domain.com"
-}
-```
-
-**Fields:**
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `auth_url` | Yes | Direct HTTPS URL to your server IP. Used as fallback if CDN is unreachable. Certificate pinning is applied here. |
-| `cert_fingerprint` | Yes | SHA-256 fingerprint of the server's self-signed TLS certificate. 64 uppercase hex chars, no colons. Used for pinning on the direct `auth_url` path. |
-| `cdn_auth_url` | No | HTTPS URL to your Cloudflare CDN hostname for the auth endpoint. Standard CA validation (no pinning). If omitted, all auth goes directly to `auth_url`. |
-
-The client tries `cdn_auth_url` first (12-second timeout). If unreachable, it falls back to `auth_url` with cert pinning (15-second timeout).
-
-**`config.json` is gitignored** — never commit it.
-
-### 2. Build
-
-```bash
-cd client
-bash build.sh
-```
-
-Compiles the Swift app, bundles sing-box, signs it, copies `.lproj` localization folders, and produces `dist/为爱鼓掌.zip`.
-
-### 3. Distribute
-
-Send `dist/为爱鼓掌.zip` to your users. They drag `为爱鼓掌.app` to `/Applications` and launch it. First time on a new Mac, they will be prompted for a registration code from the admin dashboard.
-
----
-
-## Gitignored Files (Sensitive Config)
-
-These files contain secrets or machine-specific values and are intentionally excluded from the repository. CI/CD works because the self-hosted runner (Mac Mini) already has these files in place — they are never pushed to or pulled from GitHub.
-
-| File | Contains | Notes |
-|------|----------|-------|
-| `server/config.yaml` | DB URL, JWT secret, Reality private key, admin password hash, CDN domain, server IP | Copy from `config.example.yaml` and fill in your values |
-| `server/sing-box-server.json` | Reality private key, actual UUIDs | Auto-generated from `sing-box-server.example.json` by the auth server at startup |
-| `server/certs/server.crt` | TLS certificate | Generated by `gen_certs.sh` |
-| `server/certs/server.key` | TLS private key | Generated by `gen_certs.sh` |
-| `client/Resources/config.json` | Server IP, cert fingerprint, CDN auth URL | Copy from `config.example.json` and fill in your values |
-
-The corresponding `*.example.*` files contain only placeholder values and are safe to commit.
-
-**CI/CD note:** The GitHub Actions workflow uses a self-hosted runner on the Mac Mini. Because the runner runs locally on the server, it reads `config.yaml` and `config.json` directly from disk — there is no need to inject secrets via GitHub Secrets for the config itself. The only GitHub Secret needed is your SSH deploy key (for the Go build).
-
----
-
-## Kill Switch
-
-If sing-box crashes or exits unexpectedly, all internet traffic is blocked using null routes until the user acts.
-
-- **On unexpected disconnect:** traffic routes to loopback; system notification + alert with **Reconnect** or **Quit and restore network**
-- **On quit with kill switch active:** confirmation dialog before restoring the network
-- **On app launch with kill switch leftover:** startup prompt to reconnect or restore
-
----
-
-## Auto-Update
-
-When the server's `MIN_CLIENT_VERSION` is bumped above the client's version:
-
-1. Client receives HTTP 426 with a `download_url` pointing to `/download/client`
-2. App switches to an update view with a progress bar
-3. Client downloads the zip (cert pinning applies if downloading from direct IP; standard CA if from CDN)
-4. Zip is extracted to `/tmp/weiai-update/`, a detached install script replaces the running bundle
-5. App quits and the new version launches automatically
-
-To force an update:
-1. Bump `MIN_CLIENT_VERSION` in `server/go/version.go`
-2. Build and place the new client zip (CI does this automatically on push)
-3. Rebuild and restart the auth server
-
----
-
-## Running Tests
-
-```bash
-cd server/go
-
-# Unit tests (no network required)
-go test ./tests/config/... ./tests/auth/... ./tests/singbox/... \
-        ./tests/geoip/... ./tests/middleware/... ./tests/background/...
-
-# Integration tests (requires PostgreSQL weiai_vpn_test + Redis DB 1)
-createdb weiai_vpn_test && psql weiai_vpn_test < ../db/schema.sql
-go test -tags=integration -v ./tests/integration/
-```
-
----
-
-## Version Management
-
-Versions follow **MAJOR.MINOR.PATCH**:
-
-| Change | Bump |
-|--------|------|
-| Breaking protocol change (client must update) | MAJOR |
-| New feature, backward-compatible | MINOR |
-| Bug fix, no API change | PATCH |
-
-**Server version** is in `server/go/version.go`:
-```go
-const VERSION = "1.0.0"
-const MIN_CLIENT_VERSION = "1.0.0"
-```
-
-**Client version** is in `client/Sources/WeiAiApp/Version.swift`.
-
----
-
-## Security Notes
-
-| Feature | Detail |
-|---------|--------|
-| **Transport (primary)** | VLESS + XTLS-Reality on port 8443; impersonates www.apple.com TLS handshake; undetectable by DPI |
-| **Transport (fallback)** | VLESS + WebSocket via Cloudflare CDN; indistinguishable from normal HTTPS traffic to CDN |
-| **Auth endpoint** | Served via Cloudflare Tunnel on standard port 443; server IP is not exposed in this path |
-| **Certificate pinning** | Applied on the direct `auth_url` path only. The `cdn_auth_url` path uses standard CA validation (Cloudflare provides the cert). |
-| **JWT** | HS256, 15-minute expiry; refresh token in Redis with 24-hour TTL |
-| **Keychain storage** | Tokens, username, and password in macOS Keychain — not on disk |
-| **Rate limiting** | 5 auth attempts per 15 minutes per IP (Redis sliding window) |
-| **Admin isolation** | Admin endpoints require LAN IP + separate JWT with different secret suffix |
-| **Device pinning** | Each device registered once; new Mac requires admin-issued time-limited code |
-| **Kill switch** | Null routes block all traffic on unexpected disconnect |
-| **Subdomain naming** | CDN hostnames should avoid keywords `vpn`, `proxy`, `tunnel` — use innocuous names to avoid GFW keyword filtering |
-
----
-
-## Project Structure
+## 已知限制
+
+- **Windows 登录器还没有在真实的 Windows 电脑上运行过。** 它的逻辑在 macOS 上用真实的 Hysteria 和 sing-box 跑通了端到端测试，生成的配置也经 sing-box 校验通过；但提权弹窗、虚拟网卡、应用窗口这几处 Windows 专有的部分只是编译通过。第一次发给朋友之前，请先找一台 Windows 电脑实际试一次。
+- 只提供 64 位 Intel/AMD 的 Windows 版本。
+- 登录器没有代码签名，第一次运行会被 SmartScreen 提醒，部分国产杀毒软件可能拦截 sing-box。
+- 「踢下线」在对方下一次收发数据时才生效；对没被停用的账号，客户端会自动重连，所以想让某人真的下线要先停用。
+- 「同时在线设备上限」在对方网络切换后重连时可能有最多 30 秒的误判（旧连接还没超时）。
+- 延迟取决于线路。家庭宽带到中国走的是普通线路，晚高峰会有丢包，软件改变不了物理线路。
+
+## 目录
 
 ```
-├── server/
-│   ├── go/                          Go server (auth + admin + background tasks)
-│   │   ├── main.go                  Entry point (Fiber v2, port from config)
-│   │   ├── version.go               Server and min-client version constants
-│   │   ├── config/config.go         Config YAML loader
-│   │   ├── models/models.go         Shared data types (UserPolicy, VlessConfig, etc.)
-│   │   ├── i18n/i18n.go             EN/中文 string maps, per-request switching
-│   │   ├── store/
-│   │   │   ├── db.go                PostgreSQL helpers (pgx/v5, quota + limits queries)
-│   │   │   └── redis.go             Redis helpers (policy_changed flag, session store)
-│   │   ├── auth/
-│   │   │   ├── jwt.go               User + admin JWT (HS256)
-│   │   │   ├── bcrypt.go            Password hashing
-│   │   │   └── version.go           Client version check → HTTP 426
-│   │   ├── handlers/
-│   │   │   ├── api.go               /connect /disconnect /refresh /verify-device /status
-│   │   │   ├── admin.go             /admin/** including /users/:id/limits
-│   │   │   └── health.go            /health /download/client
-│   │   ├── middleware/middleware.go  RateLimit, RequireLAN, RequireAdminAuth
-│   │   ├── singbox/singbox.go       Atomic sing-box config update (all VLESS inbounds)
-│   │   ├── geoip/geoip.go           MaxMind GeoLite2 lookup
-│   │   ├── background/
-│   │   │   ├── clash_poller.go      Polls Clash API every 10s → access_log
-│   │   │   └── log_manager.go       Nightly cleanup + traffic_daily aggregation
-│   │   ├── templates/               Go html/template files (HTMX + Tailwind CDN)
-│   │   └── tests/                   Unit + integration tests
-│   ├── db/
-│   │   ├── schema.sql               PostgreSQL DDL (all tables + columns)
-│   │   └── migration_001_user_limits.sql  Adds speed/quota columns to existing DBs
-│   ├── gen_certs.sh                 Self-signed TLS cert generator
-│   ├── config.example.yaml          Config template — safe to commit
-│   ├── sing-box-server.example.json sing-box config template (Reality + WS inbounds)
-│   └── launchagents/
-│       ├── com.weiai.authserver.plist
-│       └── com.sing-box.vpn.plist
-│
-└── client/
-    ├── build.sh                     Build → sign → copy lproj → zip → dist/
-    ├── Package.swift
-    ├── Sources/WeiAiApp/
-    │   ├── WeiAiApp.swift           App delegate, menu bar (SF Symbols, quota + latency)
-    │   ├── MenuView.swift           Login UI, device code form, update progress view
-    │   ├── VPNManager.swift         sing-box lifecycle, dual-path urltest config, bypass routes
-    │   ├── UpdateService.swift      In-app update: download → extract → replace → relaunch
-    │   ├── AuthService.swift        HTTP auth, CDN/direct fallback, JWT, Keychain, cert pinning
-    │   ├── KillSwitch.swift         Null-route kill switch via osascript
-    │   ├── NetworkMonitor.swift     Real-time upload/download speed (menu bar)
-    │   ├── KeychainHelper.swift     SecKeychain CRUD
-    │   ├── Config.swift             Loads config.json from bundle (auth_url, fingerprint, cdn_auth_url)
-    │   ├── L.swift                  Localizable string lookup helper
-    │   └── Version.swift            Version, release date, author
-    └── Resources/
-        ├── en.lproj/Localizable.strings
-        ├── zh-Hans.lproj/Localizable.strings
-        ├── config.json              Runtime config (gitignored — contains server IP + cert fingerprint)
-        └── config.example.json      Template — safe to commit
+server/            管理面板（Go，标准库，无第三方依赖）
+  web/index.html   面板页面
+client/            Windows 登录器（Go，标准库）
+  web/index.html   登录窗口
+  build.sh         打包 client/dist/VPN.zip
+scripts/
+  deploy.sh        部署 / 更新 / 卸载
+  e2e.sh           端到端测试
+VERSION            版本号，服务端和客户端共用
 ```
 
----
+## 第三方组件
 
-## API Reference
-
-All endpoints are on `https://YOUR_SERVER` (port 443, standard HTTPS — no port in URL).
-
-### Public
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/health` | Server status and version |
-| POST | `/connect` | Login + get VPN config and user policy |
-| POST | `/verify-device` | Register device with code + get VPN config |
-| POST | `/disconnect` | End session |
-| POST | `/refresh` | Exchange refresh token for new access token |
-| GET | `/status?device_id=...` | Poll current policy (quota, speed limits, policy_changed flag) |
-| GET | `/download/client` | Download latest client zip |
-
-#### `POST /connect` response
-
-```json
-{
-  "access_token": "...",
-  "refresh_token": "...",
-  "vless_config": {
-    "uuid": "...",
-    "server": "YOUR_SERVER_IP",
-    "port": 8443,
-    "public_key": "...",
-    "short_id": "...",
-    "server_name": "www.apple.com",
-    "ws_fallback_domain": "api.yourdomain.com",
-    "ws_fallback_port": 8888,
-    "ws_fallback_path": "/ws"
-  },
-  "policy": {
-    "speed_limit_up_kbps": null,
-    "speed_limit_down_kbps": null,
-    "quota_bytes": null,
-    "quota_period": null,
-    "quota_used_bytes": 0,
-    "quota_resets_at": null,
-    "quota_exceeded": false
-  }
-}
-```
-
-`ws_fallback_*` fields are omitted when `ws_fallback_domain` is not configured on the server.
-
-### Admin (LAN only, cookie auth)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET/POST | `/admin/login` | Admin login |
-| GET | `/admin/dashboard` | Online users and live stats |
-| GET/POST | `/admin/users` | List users / create user |
-| POST | `/admin/users/:id/delete` | Delete user |
-| POST | `/admin/users/:id/password` | Change password |
-| POST | `/admin/users/:id/toggle` | Enable/disable user |
-| POST | `/admin/users/:id/limits` | Set speed limits and quota |
-| GET | `/admin/users/:id/verif-code` | Generate registration code |
-| POST | `/admin/users/:id/kick` | Force disconnect |
-| GET | `/admin/logs` | Access log browser |
-| GET | `/admin/stats` | Traffic stats |
-
----
-
-## Database Schema
-
-```
-users            — VPN users (username, password_hash, is_active,
-                   speed_limit_up_kbps, speed_limit_down_kbps,
-                   quota_bytes, quota_period)
-devices          — Registered Macs per user (device_fingerprint, device_name)
-sessions         — Connection records (vless_uuid, login_ip, country, upload/download)
-access_log       — Domain/IP per session, aggregated to 1-hour buckets
-traffic_daily    — Daily upload/download totals per user
-```
-
----
-
-## Changelog
-
-Please see [CHANGELOG.md](CHANGELOG.md) for a complete history of releases, features, and bug fixes across all server and client iterations.
-
-
-
----
-
-## License
-
-MIT License. Copyright © 2026 Aaron Tong.
+- [Hysteria 2](https://github.com/apernet/hysteria)，MIT 许可。
+- [sing-box](https://github.com/SagerNet/sing-box)，GPL-3.0 许可。客户端压缩包里附带的是未经修改的官方二进制和它的许可证文本。
+- 国内分流规则集来自 [sing-geoip](https://github.com/SagerNet/sing-geoip) 和 [sing-geosite](https://github.com/SagerNet/sing-geosite)。

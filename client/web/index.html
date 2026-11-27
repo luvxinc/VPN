@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPN</title>
+<style>
+  :root {
+    --bg: #f3f4f7; --card: #fff; --line: #dfe2e8; --text: #1a1e2c; --muted: #6a7184;
+    --accent: #2456d6; --accent-ink: #fff; --ok: #1a8a4c; --warn: #b26a00; --bad: #c0352b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #13151b; --card: #1c1f28; --line: #2d313e; --text: #e9ebf1; --muted: #949bad;
+            --accent: #6f95ff; --accent-ink: #0d1020; --ok: #4fc487; --warn: #e0a544; --bad: #f0796f; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column;
+         font: 15px/1.5 "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, "PingFang SC", sans-serif; }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px 28px; max-width: 420px; width: 100%; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: .5px; }
+  .tagline { color: var(--muted); font-size: 13.5px; margin-bottom: 22px; }
+  label.f { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 5px; }
+  input[type=text], input[type=password] { width: 100%; padding: 10px 12px; font: inherit; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: 9px; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mode { position: relative; }
+  .mode input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .mode span { display: block; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+  .mode b { display: block; font-size: 14px; font-weight: 600; }
+  .mode small { color: var(--muted); font-size: 12px; }
+  .mode input:checked + span { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+  button { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: inherit; padding: 10px 14px; }
+  button.primary { width: 100%; margin-top: 18px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 16px; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { min-height: 22px; margin-top: 12px; font-size: 13.5px; color: var(--bad); }
+  .status { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 22%, transparent); }
+  .who { color: var(--muted); margin: 4px 0 20px; font-size: 14px; }
+  .grid { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .grid div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .grid div:last-child { border-bottom: 0; }
+  .grid span:first-child { color: var(--muted); }
+  .grid span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 14px; }
+  footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 28px 14px; color: var(--muted); font-size: 12px; max-width: 420px; width: 100%; margin: 0 auto; }
+  footer button { border: 0; background: none; color: var(--muted); padding: 2px 4px; font-size: 12px; text-decoration: underline; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="loginView" hidden>
+    <h1 id="title">VPN</h1>
+    <div class="tagline">登录后，这台电脑的网络会经由美国出口。</div>
+    <form id="form">
+      <label class="f" for="user">用户名</label>
+      <input id="user" type="text" autocomplete="username" spellcheck="false" required>
+      <label class="f" for="pass">密码</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <label class="f">线路模式</label>
+      <div class="modes">
+        <label class="mode"><input type="radio" name="mode" value="global" checked><span><b>全局</b><small>全部走美国，打游戏用</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="split"><span><b>国内直连</b><small>国内网站不绕路</small></span></label>
+      </div>
+      <label class="check"><input id="remember" type="checkbox"> 记住密码</label>
+      <button class="primary" id="go">连接</button>
+      <div class="msg" id="msg" role="alert"></div>
+    </form>
+  </section>
+
+  <section id="onView" hidden>
+    <div class="status"><span class="dot" id="dot"></span><span id="stText">已连接</span></div>
+    <div class="who" id="who"></div>
+    <div class="grid">
+      <div><span>延迟</span><span id="lat">—</span></div>
+      <div><span>已用流量</span><span id="used">—</span></div>
+      <div><span>到期时间</span><span id="exp">—</span></div>
+      <div><span>已连接</span><span id="dur">—</span></div>
+    </div>
+    <button class="primary" id="off">断开</button>
+    <div class="note">关闭这个窗口不会断开连接。想再打开它，重新运行 VPN 即可。</div>
+  </section>
+</main>
+<footer><span id="ver"></span><button id="quit">退出程序</button></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('t') || '';
+let filled = false, busy = false, usingSaved = false, stopped = false;
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-Token': token },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  let data = {}; try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || '程序没有响应，请重新运行 VPN。');
+  return data;
+}
+
+function fmtBytes(n) {
+  if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(2) + ' GB';
+  if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(1) + ' MB';
+  return Math.round(n / 1024) + ' KB';
+}
+function fmtDur(s) {
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h > 0 ? h + ' 小时 ' + m + ' 分' : m > 0 ? m + ' 分钟' : '不到 1 分钟';
+}
+
+function render(s) {
+  document.title = s.name || 'VPN';
+  $('title').textContent = s.name || 'VPN';
+  $('ver').textContent = 'v' + s.version;
+  const on = s.state === 'connected' || s.state === 'reconnecting';
+  $('loginView').hidden = on; $('onView').hidden = !on;
+  if (on) {
+    const re = s.state === 'reconnecting';
+    $('dot').className = 'dot' + (re ? ' warn' : '');
+    $('stText').textContent = re ? '网络不稳，正在重连…' : '已连接';
+    $('who').textContent = s.username + ' · ' + (s.mode === 'split' ? '国内直连' : '全局');
+    $('lat').textContent = re || !s.latency_ms ? '—' : s.latency_ms + ' ms';
+    const a = s.account || {};
+    $('used').textContent = fmtBytes(a.used_bytes || 0) + (a.quota_bytes > 0 ? ' / ' + fmtBytes(a.quota_bytes) : '（不限）');
+    $('exp').textContent = a.expires_at || '长期有效';
+    $('dur').textContent = fmtDur(s.connected_seconds || 0);
+    return;
+  }
+  if (!filled) {
+    filled = true;
+    $('user').value = s.saved.username || '';
+    $('remember').checked = !!s.saved.remember;
+    document.querySelector('input[name=mode][value=' + (s.saved.mode === 'split' ? 'split' : 'global') + ']').checked = true;
+    if (s.saved.has_password) { usingSaved = true; $('pass').required = false; $('pass').placeholder = '••••••••（已保存）'; }
+    ($('user').value ? $('pass') : $('user')).focus();
+  }
+  if (!busy) {
+    $('go').disabled = false; $('go').textContent = '连接';
+    if (s.message) $('msg').textContent = s.message;
+  }
+}
+
+async function poll() {
+  if (stopped) return;
+  try { render(await api('GET', '/api/state')); }
+  catch (e) { if (!busy) $('msg').textContent = e.message; }
+}
+
+$('user').addEventListener('input', () => {   // 换了用户名，保存的密码就不适用了
+  if (usingSaved) { usingSaved = false; $('pass').required = true; $('pass').placeholder = ''; }
+});
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy) return;
+  busy = true; $('msg').textContent = '';
+  $('go').disabled = true; $('go').textContent = '连接中…';
+  $('msg').style.color = 'var(--muted)'; $('msg').textContent = '如果弹出系统权限提示，请点「是」。';
+  try {
+    const pass = $('pass').value;
+    render(await api('POST', '/api/connect', {
+      username: $('user').value.trim(), password: pass, use_saved: usingSaved && !pass,
+      mode: document.querySelector('input[name=mode]:checked').value, remember: $('remember').checked,
+    }));
+    $('pass').value = ''; filled = false;
+    $('msg').textContent = '';
+  } catch (err) { $('msg').style.color = ''; $('msg').textContent = err.message; }
+  $('msg').style.color = '';
+  busy = false; $('go').disabled = false; $('go').textContent = '连接';
+});
+
+$('off').onclick = async () => {
+  $('off').disabled = true;
+  try { render(await api('POST', '/api/disconnect', {})); } catch (e) {}
+  $('off').disabled = false;
+};
+
+$('quit').onclick = async () => {
+  stopped = true;
+  try { await api('POST', '/api/quit', {}); } catch (e) {}
+  document.body.innerHTML = '<main><div class="tagline">已断开并退出，可以关闭这个窗口了。</div></main>';
+  window.close();
+};
+
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>
