@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 532" width="960" height="532" role="img" aria-labelledby="title desc">
+<title id="title">路由器 · 端口转发 · 示意图</title><desc id="desc">选 UDP，外部端口和内部端口都填 443，内部 IP 填服务端电脑的局域网地址，来源不限。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="532" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">路由器 · 端口转发</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="432" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<rect x="55" y="98" width="850" height="66" rx="9" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<g transform="translate(104 128) scale(0.63)">
+<path d="M-34 8v-34M34 8v-34" fill="none" stroke="#096557" stroke-width="4"/>
+<rect x="-44" y="4" width="88" height="27" rx="6" fill="#d6eee4" stroke="#096557" stroke-width="3"/>
+<circle cx="-31" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-21" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-11" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<path d="M-20-21q20-19 40 0M-12-13q12-12 24 0" fill="none" stroke="#096557" stroke-width="3.2"/>
+<circle cx="0" cy="-6" r="3.5" fill="#ff8957" stroke="none" stroke-width="2"/>
+</g>
+<text x="153" y="139" font-size="21" fill="#506b65" font-weight="550" text-anchor="start">路由器管理地址</text>
+<text x="345" y="139" font-size="22" fill="#096557" font-weight="650" text-anchor="start">http://192.168.1.1</text>
+<circle cx="91" cy="205" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="91" y="212" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="129" y="213" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">协议</text>
+<rect x="274" y="181" width="270" height="48" rx="8" fill="#e5f3ec" stroke="#096557" stroke-width="2"/>
+<text x="290" y="213" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">UDP</text>
+<path d="M514 202l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<text x="584" y="212" font-size="20" fill="#506b65" font-weight="500" text-anchor="start">选 UDP</text>
+<circle cx="91" cy="269" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="91" y="276" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="129" y="277" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">外部端口</text>
+<rect x="274" y="245" width="270" height="48" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="290" y="277" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">443</text>
+<text x="584" y="276" font-size="20" fill="#506b65" font-weight="500" text-anchor="start">从外面连进来的端口</text>
+<circle cx="91" cy="333" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="91" y="340" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="129" y="341" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">内部 IP</text>
+<rect x="274" y="309" width="270" height="48" rx="8" fill="#e5f3ec" stroke="#096557" stroke-width="2"/>
+<text x="290" y="341" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">192.168.1.10</text>
+<text x="584" y="340" font-size="20" fill="#506b65" font-weight="500" text-anchor="start">服务端电脑的局域网地址</text>
+<circle cx="91" cy="397" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="91" y="404" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<text x="129" y="405" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">内部端口</text>
+<rect x="274" y="373" width="270" height="48" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="290" y="405" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">443</text>
+<text x="584" y="404" font-size="20" fill="#506b65" font-weight="500" text-anchor="start">转到这台电脑的端口</text>
+<circle cx="91" cy="461" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="91" y="468" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="129" y="469" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">来源</text>
+<rect x="274" y="437" width="270" height="48" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="290" y="469" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">Any</text>
+<path d="M514 458l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<text x="584" y="468" font-size="20" fill="#506b65" font-weight="500" text-anchor="start">不限制 / 全部</text>
+</g></svg>

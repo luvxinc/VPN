@@ -1,134 +1,270 @@
-# VPN
+# Moneypower VPN
 
-把家里的 Mac 当服务器，让在中国的朋友用**用户名和密码**登录，以美国家庭宽带的 IP 上网和打美服游戏。
+把自己的一台电脑（Mac 或 Windows，放在家里或公司都行）变成 VPN 服务器。朋友在 Windows 上用你给的**用户名和密码**登录，就能用你这条宽带的 IP 上网、打外服游戏。
 
-- **低延迟**：流量走 [Hysteria 2](https://github.com/apernet/hysteria)（基于 QUIC，原生转发 UDP，专门为丢包严重的跨国线路设计），在 Mac 上原生运行，不经过虚拟机。
-- **用户名密码登录**：朋友在 Windows 上打开登录器，输入用户名和密码，点「连接」。
-- **好管理**：网页面板里加人、删人、停用、限流量、设到期、看谁在线、踢下线。
+- **装起来简单**：服务端是一个安装包，装完在网页里点几步就设置好；朋友那边解压就能用。
+- **低延迟**：流量走 [Hysteria 2](https://github.com/apernet/hysteria)，基于 QUIC，原生转发 UDP，专门为丢包严重的跨国线路设计。
+- **好管理**：网页面板里加人、改密码、停用、限流量、设到期；看每台设备的 IP、连接时间和流量，单独让某台设备下线。
+- **只给互联网，不给内网**：朋友碰不到服务器本身，也碰不到你局域网里的任何设备。见[安全](#安全)。
+- **自动更新**：服务端更新后，朋友的客户端会提示新版本，点一下就更新好。
+
+![朋友怎样连上来](server/web/guide/img/overview.svg)
+
+**目录**：[安装服务端](#一安装服务端) · [路由器](#二在路由器上转发一个端口) · [Cloudflare 域名](#三用-cloudflare-设置域名) · [把客户端发给朋友](#四把客户端发给朋友) · [连不上怎么办](#朋友连不上时按顺序查) · [日常使用](#日常使用) · [安全](#安全) · [开发](#开发)
+
+---
+
+## 一、安装服务端
+
+需要一台一直开着的电脑：macOS 12 或更新（Apple 芯片和 Intel 都行），或者 64 位的 Windows 10 / 11。
+
+安装包用 `bash installer/build.sh` 生成（见[开发](#开发)），在 `installer/dist/` 里：
+
+| 系统 | 文件 | 第一次打开时 |
+|---|---|---|
+| Mac | `MoneypowerVPN-Server-版本-Mac.pkg` | 提示「无法验证开发者」：系统设置 → 隐私与安全性 → 往下找到「仍要打开」 |
+| Windows | `MoneypowerVPN-Server-版本-Windows.exe` | 提示「Windows 已保护你的电脑」：点「更多信息」→「仍要运行」 |
+
+出现这些提示，是因为安装包没有购买苹果或微软的签名证书。只使用从可信的人那里直接拿到的安装包。
+
+装完会自动打开浏览器，跟着做三步：
+
+1. **管理员账号**：以后用它登录管理面板。
+2. **连接地址**：朋友的客户端会连这里。填域名（推荐，见[第三节](#三用-cloudflare-设置域名)），或者直接用检测到的公网 IP。
+3. **路由器**：页面会列出要填进路由器的值，照着填就行，见下一节。
+
+安装包里没有任何人的服务器地址或域名，全部由你自己填，以后也可以在面板的「设置」里改。首次设置只能在装了服务端的这台电脑上做。
+
+**别让这台电脑睡眠**：Mac 在 系统设置 → 能源（笔记本在 电池 → 选项）里打开「显示器关闭时防止自动进入睡眠」；Windows 在 设置 → 系统 → 电源 里把睡眠设成「从不」。
+
+**升级**：直接装新版，账号和设置都会保留。
+
+## 二、在路由器上转发一个端口
+
+只需要一条规则，而且必须是 **UDP**：
+
+| 协议 | 外部端口 | 内部 IP | 内部端口 | 来源 |
+|---|---|---|---|---|
+| UDP | 443 | 服务端电脑的局域网 IP（面板「设置」里会显示） | 443 | 不限（Any） |
+
+![路由器端口转发](server/web/guide/img/router-forward.svg)
+
+1. **固定局域网地址**：在路由器里给服务端电脑设「DHCP 保留 / 静态地址 / IP 预留」，否则重启后地址一变，转发就失效了。
+2. **添加转发规则**：按上面的表填。各品牌的入口如下，不同型号的菜单名可能略有不同：
+
+| 品牌 | 管理入口 | 位置 |
+|---|---|---|
+| UniFi | unifi.ui.com 或网关地址 | Settings → 搜索 “Port Forwarding” → Create |
+| [TP-Link](https://www.tp-link.com/uk/support/faq/1379/) | tplinkwifi.net 或 192.168.0.1 | Advanced → NAT Forwarding → Port Forwarding 或 Virtual Servers |
+| ASUS 华硕 | router.asus.com 或 192.168.50.1 | WAN → Virtual Server / Port Forwarding |
+| Netgear 网件 | routerlogin.net 或 192.168.1.1 | Advanced → Advanced Setup → Port Forwarding / Port Triggering |
+| [eero](https://support.eero.com/hc/en-us/articles/207908443) | eero App | Settings → Advanced networking（老版本叫 Network settings）→ Reservations & port forwarding |
+| [Google Nest Wifi](https://support.google.com/googlenest/answer/6274503) | Google Home App | Wifi → Settings → Advanced Networking → Port management |
+| [Xfinity 光猫一体机](https://www.xfinity.com/support/articles/xfi-port-forwarding) | Xfinity App | WiFi → View WiFi equipment → Advanced Settings → Port forwarding |
+| [AT&T 光猫](https://www.att.com/support/smallbusiness/article/internet/KM1188700/) | 192.168.1.254 | 后面还接了自己的路由器时设直通：Firewall → IP Passthrough → Allocation Mode 选 Passthrough → Passthrough Mode 选 DHCPS-fixed，再选路由器的 MAC 地址 |
+| 其他品牌 | 路由器背面标签上的地址 | 找「端口转发 / 端口映射 / 虚拟服务器」 |
+
+3. **确认前面没有第二层路由**：在路由器状态页找到「WAN IP / 互联网 IP」，和面板「设置」里显示的公网 IP 比较。
+   - 一样：没问题。
+   - 不一样，WAN IP 以 192.168.x、10.x 或 172.16–31.x 开头：前面还有一层路由，通常是运营商的光猫。把光猫设成「桥接 / IP Passthrough（直通）」，或者在光猫上再做一次同样的转发，内部 IP 填路由器的 WAN IP。
+   - 不一样，WAN IP 以 100.64–100.127 开头：运营商没有给你独立的公网 IP（CGNAT），端口转发不会生效，需要找运营商要公网 IP。
+
+![看看有几层路由](server/web/guide/img/double-nat.svg)
+
+> **不要**把管理面板的 28080 端口转发到外面。
+
+## 三、用 Cloudflare 设置域名
+
+宽带的公网 IP 会变。用域名的话，IP 变了朋友那边什么都不用动。你需要一个已经接入 Cloudflare 的域名，下面用 `example.com` 举例，朋友连接的地址是 `vpn.example.com`。
+
+有两种做法，选一种：
+
+- **自动**（推荐）：给服务端一个 Token，它会自己建好记录，IP 变了自己改。
+- **手动**：自己加一条记录，以后 IP 变了自己改。
+
+### 自动：拿一个 API Token
+
+**第 1 步**　打开 [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens)（右上角头像 → Settings → API credentials → API tokens），点「Create token」。
+
+**第 2 步**　Token name 随便取，例如 `moneypower-vpn`。在 Policies 里点「Edit zone DNS」。
+
+![创建 API Token](server/web/guide/img/cf-token-1.svg)
+
+**第 3 步**　点这条策略右边的铅笔图标。第一行的三个下拉框依次选 **Include**、**Specific zone** 和你自己的域名。
+
+**第 4 步**　展开「DNS & Zones」。DNS 一行的 Edit 已经勾好，再把 Zone 一行的 **Read** 勾上。其他都不要勾。
+
+![限定域名和权限](server/web/guide/img/cf-token-2.svg)
+
+**第 5 步**　点「Continue to summary」，核对只有你的那个域名、只有这两项权限，再点「Create token」。
+
+**第 6 步**　复制显示出来的 Token，**它只显示这一次**。打开管理面板的「设置 → Cloudflare 自动更新」（首次设置时在第二步），粘贴进去，点「检查」。它会告诉你将要新建或修改哪一条记录，检查本身不会改任何东西。确认没错，勾上自动更新，保存。
+
+![填进管理面板](server/web/guide/img/panel-cf.svg)
+
+> **Token 相当于钥匙**，不要发给任何人，也不要截图。怀疑泄露了，就回到第 1 步的页面删掉它，重新建一个。
+
+服务端每两分钟检查一次公网 IP，只会新建或修改你填的那一条 A 记录。如果这个名字已经被别的用途占用（例如已有 CNAME，或者开着代理），它会停下来告诉你，不会覆盖。
+
+### 手动：自己加一条记录
+
+1. 登录 [dash.cloudflare.com](https://dash.cloudflare.com/)，点进你的域名。
+2. 在左侧选 DNS → Records，点「Add record」。
+3. Type 选 **A**，Name 填 **vpn**，IPv4 address 填你的公网 IP（面板「设置」里有）。
+4. 点一下 Proxy status 的橙色云朵，把它切换成灰色的 **DNS only**。
+5. TTL 保持 Auto，点「Save」。
+
+![添加域名记录](server/web/guide/img/cf-dns.svg)
+
+> **最容易漏的是第 4 步。** 开着代理时，Cloudflare 只转发网页流量，VPN 连不上。
+
+同样的图文教程在管理面板里也能看：`http://127.0.0.1:28080/guide/`。
+
+## 四、把客户端发给朋友
+
+1. 在管理面板点「添加用户」，设好用户名和密码。
+2. 点「下载客户端」，得到 `MoneypowerVPN.zip`。它是服务端用你的地址生成的，所有朋友用同一个，里面不含任何账号。
+3. 把压缩包、用户名、密码一起发给朋友。对方解压，运行 `MoneypowerVPN.exe`，登录就行。压缩包里有给对方看的 `使用说明.txt`。
+
+客户端只有 64 位 Windows 版。
+
+## 朋友连不上时，按顺序查
+
+1. 面板左上角是不是「服务正常」？
+2. 路由器转发的内部 IP 和设置页显示的局域网 IP 是否一致？协议选的是 UDP 吗？很多人会误选 TCP。
+3. 有没有两层路由或 CGNAT？按[第二节第 3 步](#二在路由器上转发一个端口)检查。
+4. 域名是不是「DNS only」（灰色云朵）？域名指向的 IP 和设置页显示的公网 IP 是否一致？
+5. 用手机关掉 Wi-Fi，走流量测试。在同一个 Wi-Fi 里测经常不准。
+6. 让朋友确认用户名和密码，再看账号有没有过期、停用或用完流量。
+
+---
+
+## 日常使用
+
+**让某台设备下线**：在面板里点那台设备右边的「让它下线」。它会断开，5 分钟内不能从同一个 IP 重连；想提前放行，就把这个用户停用再启用。想长期不让用，直接停用账号。
+
+**从别的电脑打开管理面板**：默认只能在服务端电脑上打开。在「设置 → 管理面板访问范围」里可以放开给同一个局域网。
+
+**忘了管理员密码**：在服务端电脑上运行下面的命令，它会打印一个新密码。
+
+```bash
+# Mac（用安装时登录的那个账号运行，第一条不要加 sudo）
+D="/Library/Application Support/Moneypower VPN Server"
+"$D/bin/vpn-server" passwd --dir "$D/data"
+sudo launchctl kickstart -k system/com.moneypower.vpn-server
+```
+
+```bat
+:: Windows（以管理员身份打开命令提示符）
+"C:\Program Files\Moneypower VPN Server\vpn-server.exe" passwd --dir "C:\ProgramData\Moneypower VPN Server"
+net stop MoneypowerVPNServer
+net start MoneypowerVPNServer
+```
+
+**卸载**：Mac 双击 `/Library/Application Support/Moneypower VPN Server/uninstall.command`；Windows 在「设置 → 应用」里卸载。都会问你要不要保留账号和设置。
+
+**备用客户端**：面板里每个用户的「登录信息」下面有一条标准的 `hysteria2://` 链接，可以导入 v2rayN 等第三方客户端（要开 TUN 模式才对游戏生效）。
+
+## 安全
+
+朋友登录后只能访问互联网。内网隔离分三层，互相兜底：
+
+1. **访问规则**：转发程序只放行直接写成公网 IPv4 地址的目标。所有内网、本机、Tailscale 地址段、IPv6 地址，以及这条宽带自己的公网 IP（从内网访问它会打开路由器的管理页面），全部拒绝。目标写成域名的也一律拒绝，这样「让域名指向内网地址」的绕法行不通；客户端会先把域名解析成 IP。
+2. **出站方式**：只用 IPv4 出站、只用公共 DNS，没有 IPv6 旁路，也查不到内网主机名。
+3. **系统级限制**：Mac 上转发程序运行在沙箱里，连不上本机其他 TCP 服务，也读不到用户文件和账号数据。Windows 上以低权限的 LocalService 身份运行，防火墙禁止它主动连接内网地址。
+
+`scripts/e2e_security.sh` 会用官方 Hysteria 客户端站在恶意用户的角度逐一尝试绕过，发布前必须全部拦住。
+
+其他：
+
+- 路由器只开放 UDP 443，公网上摸不到管理面板。
+- Cloudflare Token 只保存在服务端电脑上，不会发回浏览器，也不会写进日志。
+- 朋友的密码以明文存在服务端的 `users.json`（只有运行服务的账号能读），这样你才能随时在面板里查看并转告对方。管理员密码是加盐哈希。
+- 客户端勾了「记住密码」时，密码用 Windows 的 DPAPI 加密保存，只有同一个 Windows 用户能解开。
+- 连接记录（IP、时间、流量，不含访问内容）保留最近 500 条，删除用户时一并删除。
+- 所有人的流量都从你的 IP 出去。只把账号给信得过的人。
+
+## 打游戏与反作弊
+
+设计上刻意避开了反作弊系统会检查的东西：
+
+- **只用系统级虚拟网卡（TUN）**。不注入游戏进程，不 hook，不读写游戏内存，不改游戏文件。对游戏来说，它和公司 VPN、路由器是同一类东西。
+- **不用任何按进程分流的功能**，连「查询游戏进程是谁」都不会做。这一条有自动化测试守着（`TestSingboxConfigShape`）。
+- **不修改数据包内容**，只做加密转发。
+- **默认「全局」模式**，DNS 也走隧道，IPv6 不会漏出去，游戏服务器从头到尾只看到同一个地址。
+
+使用建议：先连 VPN 再开战网和游戏；游戏中途不要断开或切换模式；打完先退游戏再断开。同一个账号的登录地在两国之间来回跳，容易触发账号安全验证。
+
+这些做法是把风险降到最低，**不是保证**。暴雪没有公开承诺过使用 VPN 不会被处理，检测规则也不公开。
+
+---
 
 ## 用了什么
 
 转发流量的部分全部是成熟的开源软件，原样使用官方发布版，没有改动：
 
-| 部分 | 用的是 | 说明 |
-|---|---|---|
-| 服务端转发 | Hysteria 2 官方版 | 版本和校验值固定在 `scripts/deploy.sh` |
-| 客户端转发 | sing-box 官方版 | 版本和校验值固定在 `client/build.sh` |
-| 进程守护 | macOS 自带的 launchd | 开机自启、崩溃自动拉起 |
+| 部分 | 用的是 |
+|---|---|
+| 服务端转发 | [Hysteria 2](https://github.com/apernet/hysteria) 官方版（MIT） |
+| 客户端转发 | [sing-box](https://github.com/SagerNet/sing-box) 官方版（GPL-3.0，压缩包里附带许可证） |
+| 国内分流规则 | [sing-geoip](https://github.com/SagerNet/sing-geoip)、[sing-geosite](https://github.com/SagerNet/sing-geosite) |
+| 安装程序 | Mac 自带的 pkgbuild / productbuild，Windows 用 [NSIS](https://nsis.sourceforge.io/) |
 
-本仓库自己写的只有两层薄胶水，都不碰流量：
+本仓库自己写的只有两层，都不碰流量：
 
 | 部分 | 做什么 |
 |---|---|
-| `server/`：管理面板 | 通过 Hysteria 官方的 HTTP 认证接口回答「这个用户名密码能不能进」，通过官方的 Traffic Stats API 记流量、看在线、踢人。账号存在一个 JSON 文件里，没有数据库。 |
-| `client/`：Windows 登录器 | 显示登录窗口，按用户名密码生成 sing-box 配置，启动和停止 sing-box。 |
+| `server/` | 管理面板。启动和看护 Hysteria，通过它官方的认证接口回答「这个用户名密码能不能进」，通过官方的统计接口记流量、看在线、踢人。账号存在 JSON 文件里，没有数据库。 |
+| `client/` | Windows 登录器。显示登录窗口，生成 sing-box 配置，启动和停止 sing-box，检查更新。 |
 
-之所以要写这两层：成熟的面板（3x-ui、h-ui 等）不支持 macOS，放进虚拟机会让游戏流量多绕一层；而现成的 Windows 客户端都是「粘贴链接」，没有用户名密码登录框。
+要写这两层，是因为成熟的面板（3x-ui、h-ui 等）不支持在 macOS 上原生运行，而现成的 Windows 客户端都是「粘贴链接」，没有用户名密码登录框。
 
-```
-朋友的 Windows                              家里的 Mac
-┌───────────────────────────┐              ┌──────────────────────────────────┐
-│ VPN.exe（登录窗口）        │              │ Hysteria 2  ← UDP 443            │
-│   └ sing-box（虚拟网卡）───┼── QUIC/UDP ──┼→   │  认证回调      流量统计      │
-└───────────────────────────┘              │    ▼                ▲            │
-                                           │ vpn-server（管理面板，:28080）    │
-                                           └──────────────────────────────────┘
-```
+## 开发
 
-## 首次部署
-
-在开发机上操作，需要装有 Go，并且能 SSH 到 Mac。
-
-1. 在仓库根目录建一个 `.env`（不进仓库）：
-
-   ```
-   VPN_SSH=用户@服务器地址        # 走 Tailscale 就填 Tailscale 地址
-   VPN_PUBLIC_HOST=家里的公网IP   # 或者一个指向家里的域名
-   ```
-
-2. 运行 `bash scripts/deploy.sh`。它会构建面板、上传官方 Hysteria、装成两个开机自启的服务、逐项检查是否真的起来了，然后打出客户端压缩包 `client/dist/VPN.zip`。
-
-3. **在路由器上加一条端口转发**：UDP 443 → Mac 的局域网 IP 的 443。只需要这一条，而且必须是 UDP。
-
-4. 管理员初始密码保存在 Mac 的 `~/vpn-server/data/ADMIN_PASSWORD.txt`，看完删掉这个文件，然后进面板改密码。
-
-5. 打开管理面板：`http://<Mac 的局域网或 Tailscale 地址>:28080`。面板不对公网开放。
-
-## 日常使用
-
-**加一个朋友**：面板里点「添加用户」，把 `client/dist/VPN.zip` 连同用户名、密码发给对方。压缩包里有给对方看的 `使用说明.txt`。压缩包对所有人都一样，里面不含任何账号。
-
-**更新**：改完代码再跑一次 `bash scripts/deploy.sh`。更新只重启面板，不重启 Hysteria，正在打游戏的人不会掉线。只改了客户端的话，运行 `cd client && bash build.sh` 重新打包。
-
-**家里公网 IP 变了**：这会让所有客户端连不上。在 Mac 上改 `~/vpn-server/data/config.json` 里的 `public_host`，重跑 `deploy.sh`，把新的压缩包重新发给大家。想一劳永逸的话，给家里配一个动态域名，把 `public_host` 设成域名。
-
-**忘了管理员密码**：在 Mac 上运行 `~/vpn-server/bin/vpn-server passwd --dir ~/vpn-server/data`，然后重跑 `deploy.sh`。
-
-**卸载**：`bash scripts/deploy.sh --uninstall`（保留账号数据）。
-
-**备用客户端**：面板里每个用户的「登录信息」下面有一条标准的 `hysteria2://` 链接，可以导入 v2rayN 等第三方客户端（要开 TUN 模式才对游戏生效）。自带的登录器在某台电脑上有问题时可以用它顶上。
-
-## 打游戏与反作弊
-
-设计上刻意避开了反作弊系统会检查的所有东西：
-
-- **只用系统级虚拟网卡（TUN）**。不注入游戏进程，不 hook，不读写游戏内存，不改游戏文件。对游戏来说，它和公司 VPN、路由器是同一类东西。
-- **不用任何按进程分流的功能**，所以 sing-box 连「查询游戏进程是谁」这种操作都不会做。这一条有自动化测试守着（`TestSingboxConfigShape`）。
-- **不修改数据包内容**，只做加密转发。
-- **出口是真实的家庭宽带 IP**，不是机房 IP。从社区反馈看，暴雪对 VPN 用户的限制主要针对商业 VPN 和机房 IP。
-- **默认「全局」模式**，DNS 和 IPv6 也一并走隧道，游戏服务器从头到尾只看到同一个美国地址。
-
-给朋友的使用建议（已写进 `使用说明.txt`）：先连 VPN 再开战网和游戏；游戏中途不要断开或切换模式；打完先退游戏再断开。同一个账号的登录地在中美之间来回跳，容易触发账号安全验证。
-
-需要说清楚的是：这些做法是把风险降到最低，**不是保证**。暴雪没有公开承诺过使用 VPN 不会被处理，其检测规则也不公开。
-
-## 安全
-
-- 这个仓库是公开的，所以服务器地址、证书、账号数据、`.env` 都不在仓库里（见 `.gitignore`）。
-- 管理面板只监听在家里的内网，路由器只转发 UDP 443，公网上摸不到面板。
-- 朋友连上以后**访问不了**你家的局域网、Mac 本机的其他服务和 Tailscale 网络，由 Hysteria 的 ACL 拦截（`data/hysteria.yaml`）。
-- VPN 用户的密码以明文存在 Mac 上的 `users.json`（权限 0600），和 Hysteria 自带的 userpass 方式一样。这样你才能随时在面板里查看并转告对方。管理员密码则是加盐哈希。
-- 客户端勾了「记住密码」时，密码用 Windows 的 DPAPI 加密保存，只有同一个 Windows 用户能解开。
-- 所有人的流量都从你家的 IP 出去。只把账号给信得过的人。
-
-## 测试
+需要 macOS、Go、Python 3；打 Windows 安装包还需要 `brew install makensis`。
 
 ```bash
-go test ./...                     # 单元测试
-
-# 用真实的 sing-box 校验客户端生成的配置
-SINGBOX_BIN=/path/to/sing-box VPN_RULES_DIR=client/vendor/rules go test ./client/
-
-# 端到端：在本机起真实的 Hysteria 2 + 面板 + 客户端，走完登录、TCP/UDP 转发、
-# 流量统计、停用踢人、断开清理整条链路
-HYSTERIA_BIN=/path/to/hysteria SINGBOX_BIN=/path/to/sing-box RULES_DIR=client/vendor/rules bash scripts/e2e.sh
+bash installer/build.sh     # 打两个系统的服务端安装包，输出到 installer/dist/
+bash scripts/deploy.sh      # 直接部署或更新到自己的 Mac（走 SSH），保留那台机器上已有的设置和账号
+bash client/build.sh        # 只打客户端；需要 client/profile.json，deploy.sh 会自动取回
 ```
+
+`deploy.sh` 从仓库根目录的 `.env`（不进仓库）读取：
+
+```
+VPN_SSH=用户@服务器地址
+VPN_PUBLIC_HOST=vpn.example.com
+```
+
+**发布新版本**：改 `VERSION`，在 `CHANGELOG.md` 最上面加一条（会原样显示在客户端的更新提示里，所以写给用户看），再运行 `deploy.sh`。朋友的客户端连上后就会提示更新。更新服务端会让在线的人断开几秒，客户端会自动重连。
+
+**测试**：
+
+```bash
+go test ./...
+export HYSTERIA_BIN=/path/to/hysteria SINGBOX_BIN=/path/to/sing-box RULES_DIR=$PWD/client/vendor/rules
+bash scripts/e2e.sh             # 登录、TCP/UDP 转发、流量统计、停用踢人、断开清理
+bash scripts/e2e_setup.sh       # 全新安装 → 首次设置 → 自动建域名记录 → 朋友连接 → 改设置 → 异常恢复
+bash scripts/e2e_update.sh      # 客户端自动更新
+bash scripts/e2e_security.sh    # 内网隔离；加 LAYER=sandbox 只测 macOS 沙箱这一层
+```
+
+```
+server/              服务端（Go）
+  web/index.html     管理面板和首次设置
+  web/guide/         图文教程
+client/              Windows 客户端（Go）
+installer/           服务端安装包：mac/ 和 windows.nsi
+scripts/             部署、版本信息、端到端测试
+VERSION              版本号，服务端和客户端共用
+CHANGELOG.md         更新记录和发布日期
+```
+
+仓库是公开的，服务器地址、证书、账号数据、Token、`.env` 都不能提交（见 `.gitignore`）。
 
 ## 已知限制
 
-- **Windows 登录器还没有在真实的 Windows 电脑上运行过。** 它的逻辑在 macOS 上用真实的 Hysteria 和 sing-box 跑通了端到端测试，生成的配置也经 sing-box 校验通过；但提权弹窗、虚拟网卡、应用窗口这几处 Windows 专有的部分只是编译通过。第一次发给朋友之前，请先找一台 Windows 电脑实际试一次。
-- 只提供 64 位 Intel/AMD 的 Windows 版本。
-- 登录器没有代码签名，第一次运行会被 SmartScreen 提醒，部分国产杀毒软件可能拦截 sing-box。
-- 「踢下线」在对方下一次收发数据时才生效；对没被停用的账号，客户端会自动重连，所以想让某人真的下线要先停用。
-- 「同时在线设备上限」在对方网络切换后重连时可能有最多 30 秒的误判（旧连接还没超时）。
+- **还没有在真实的 Windows 电脑上运行过**，客户端和服务端安装包都是。逻辑在 macOS 上用真实的 Hysteria 和 sing-box 跑通了端到端测试；Windows 安装包在 Wine 里验证了安装、升级、卸载、系统服务和首次设置，但 Hysteria 在 Wine 里启动不了，提权弹窗、虚拟网卡和防火墙规则也没法在 Wine 里验证。第一次给别人用之前，请先找一台 Windows 电脑实际试一次。
+- 程序没有代码签名，第一次运行会被系统提醒，部分杀毒软件可能拦截 sing-box。
+- 「让它下线」在对方下一次收发数据时才生效，通常在 10 秒左右；对方直接断网或关机时，最多晚 40 秒左右才显示离线。
 - 延迟取决于线路。家庭宽带到中国走的是普通线路，晚高峰会有丢包，软件改变不了物理线路。
-
-## 目录
-
-```
-server/            管理面板（Go，标准库，无第三方依赖）
-  web/index.html   面板页面
-client/            Windows 登录器（Go，标准库）
-  web/index.html   登录窗口
-  build.sh         打包 client/dist/VPN.zip
-scripts/
-  deploy.sh        部署 / 更新 / 卸载
-  e2e.sh           端到端测试
-VERSION            版本号，服务端和客户端共用
-```
-
-## 第三方组件
-
-- [Hysteria 2](https://github.com/apernet/hysteria)，MIT 许可。
-- [sing-box](https://github.com/SagerNet/sing-box)，GPL-3.0 许可。客户端压缩包里附带的是未经修改的官方二进制和它的许可证文本。
-- 国内分流规则集来自 [sing-geoip](https://github.com/SagerNet/sing-geoip) 和 [sing-geosite](https://github.com/SagerNet/sing-geosite)。

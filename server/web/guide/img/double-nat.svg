@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 486" width="960" height="486" role="img" aria-labelledby="title desc">
+<title id="title">光猫和路由器 · 看看有几层路由 · 示意图</title><desc id="desc">左边光猫和路由器都在做路由。右边光猫设为桥接或直通后，只剩路由器这一层。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="486" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">光猫和路由器 · 看看有几层路由</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="386" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<path d="M480 98L480 432" fill="none" stroke="#c9dcd6" stroke-width="2"/>
+<rect x="63" y="98" width="384" height="51" rx="8" fill="#fff0e1" stroke="none" stroke-width="2"/>
+<circle cx="98" cy="123" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="98" y="130" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="267" y="132" font-size="23" fill="#a64520" font-weight="650" text-anchor="middle">两层路由</text>
+<path d="M146 223v24m-6-6 6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<path d="M146 319v24m-6-6 6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<g transform="translate(146 191)">
+<rect x="-31" y="-19" width="62" height="38" rx="7" fill="#fff0e1" stroke="#a64520" stroke-width="3"/>
+<path d="M-18-6h36" fill="none" stroke="#a64520" stroke-width="3"/>
+<circle cx="-16" cy="6" r="2.5" fill="#a64520" stroke="none" stroke-width="2"/>
+<circle cx="-6" cy="6" r="2.5" fill="#a64520" stroke="none" stroke-width="2"/>
+<circle cx="4" cy="6" r="2.5" fill="#a64520" stroke="none" stroke-width="2"/>
+</g>
+<g transform="translate(146 282) scale(0.69)">
+<path d="M-34 8v-34M34 8v-34" fill="none" stroke="#096557" stroke-width="4"/>
+<rect x="-44" y="4" width="88" height="27" rx="6" fill="#d6eee4" stroke="#096557" stroke-width="3"/>
+<circle cx="-31" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-21" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-11" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<path d="M-20-21q20-19 40 0M-12-13q12-12 24 0" fill="none" stroke="#096557" stroke-width="3.2"/>
+<circle cx="0" cy="-6" r="3.5" fill="#ff8957" stroke="none" stroke-width="2"/>
+</g>
+<g transform="translate(146 380) scale(0.67)">
+<rect x="-40" y="-31" width="80" height="54" rx="6" fill="#dbefea" stroke="#096557" stroke-width="3"/>
+<circle cx="17" cy="-15" r="7" fill="#ff8957" stroke="none" stroke-width="2"/>
+<path d="M-34 15-13-7 5 8 15 0 34 15Z" fill="#5d9b8d" stroke="none" stroke-width="0"/>
+<path d="M-49 25H49L42 33H-42Z" fill="#b6d8cc" stroke="#096557" stroke-width="3"/>
+</g>
+<text x="209" y="190" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">运营商的光猫</text>
+<text x="209" y="218" font-size="19" fill="#a64520" font-weight="550" text-anchor="start">也在做路由</text>
+<text x="209" y="281" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">你的路由器</text>
+<text x="209" y="309" font-size="19" fill="#506b65" font-weight="550" text-anchor="start">转发 UDP 443</text>
+<text x="209" y="379" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">服务端电脑</text>
+<text x="209" y="407" font-size="19" fill="#506b65" font-weight="550" text-anchor="start">192.168.1.10</text>
+<rect x="513" y="98" width="384" height="51" rx="8" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="548" cy="123" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="548" y="130" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="717" y="132" font-size="23" fill="#096557" font-weight="650" text-anchor="middle">光猫直通后只剩一层</text>
+<path d="M596 223v24m-6-6 6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<path d="M596 319v24m-6-6 6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<g transform="translate(596 191)">
+<rect x="-31" y="-19" width="62" height="38" rx="7" fill="#e5f3ec" stroke="#096557" stroke-width="3"/>
+<path d="M-18-6h36" fill="none" stroke="#096557" stroke-width="3"/>
+<circle cx="-16" cy="6" r="2.5" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-6" cy="6" r="2.5" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="4" cy="6" r="2.5" fill="#096557" stroke="none" stroke-width="2"/>
+</g>
+<g transform="translate(596 282) scale(0.69)">
+<path d="M-34 8v-34M34 8v-34" fill="none" stroke="#096557" stroke-width="4"/>
+<rect x="-44" y="4" width="88" height="27" rx="6" fill="#d6eee4" stroke="#096557" stroke-width="3"/>
+<circle cx="-31" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-21" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-11" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<path d="M-20-21q20-19 40 0M-12-13q12-12 24 0" fill="none" stroke="#096557" stroke-width="3.2"/>
+<circle cx="0" cy="-6" r="3.5" fill="#ff8957" stroke="none" stroke-width="2"/>
+</g>
+<g transform="translate(596 380) scale(0.67)">
+<rect x="-40" y="-31" width="80" height="54" rx="6" fill="#dbefea" stroke="#096557" stroke-width="3"/>
+<circle cx="17" cy="-15" r="7" fill="#ff8957" stroke="none" stroke-width="2"/>
+<path d="M-34 15-13-7 5 8 15 0 34 15Z" fill="#5d9b8d" stroke="none" stroke-width="0"/>
+<path d="M-49 25H49L42 33H-42Z" fill="#b6d8cc" stroke="#096557" stroke-width="3"/>
+</g>
+<text x="659" y="190" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">运营商的光猫</text>
+<text x="659" y="218" font-size="19" fill="#096557" font-weight="550" text-anchor="start">桥接 / IP Passthrough</text>
+<text x="659" y="281" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">你的路由器</text>
+<text x="659" y="309" font-size="19" fill="#506b65" font-weight="550" text-anchor="start">转发 UDP 443</text>
+<text x="659" y="379" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">服务端电脑</text>
+<text x="659" y="407" font-size="19" fill="#506b65" font-weight="550" text-anchor="start">192.168.1.10</text>
+</g></svg>

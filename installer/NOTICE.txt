@@ -1,0 +1,4 @@
+Moneypower VPN Server 使用了以下开源软件，均为未经修改的官方发布版：
+
+Hysteria 2  https://github.com/apernet/hysteria  MIT 许可证
+sing-box    https://github.com/SagerNet/sing-box  GPL-3.0-or-later 许可证（包含在给 Windows 用户的客户端里）

@@ -1,191 +1,582 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VPN</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moneypower VPN</title>
 <style>
-  :root {
-    --bg: #f3f4f7; --card: #fff; --line: #dfe2e8; --text: #1a1e2c; --muted: #6a7184;
-    --accent: #2456d6; --accent-ink: #fff; --ok: #1a8a4c; --warn: #b26a00; --bad: #c0352b;
+:root {
+    color-scheme: light dark;
+    --paper:#f8f9f5; --surface:#fff; --ink:#132f2e; --muted:#526762; --line:#d6dfda; --edge:#a7b8b0;
+    --accent:#086557; --cta:#07594e; --cta-hover:#034b42; --on-cta:#fff; --soft:#e6f2eb;
+    --danger:#ac3328; --caution:#864106; --warm:#fff0dd; --focus:#117e72;
+    --sky:#e0f0ec; --haze:#fff2d8; --sun:#f98250; --cloud:#fff9e8; --far:#d6d6b9;
+    --snow:#fff6df; --mount:#87ada2; --ridge:#56877f; --middle:#66998a; --hill:#397d70;
+    --foam:#f9e3b8; --lake:#58ad9e; --wood:#185e54; --near:#093e39;
+    --ease:cubic-bezier(.2,.72,.24,1);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #13151b; --card: #1c1f28; --line: #2d313e; --text: #e9ebf1; --muted: #949bad;
-            --accent: #6f95ff; --accent-ink: #0d1020; --ok: #4fc487; --warn: #e0a544; --bad: #f0796f; }
+    :root {
+      --paper:#102120; --surface:#172d2b; --ink:#edf4ed; --muted:#abc0b9; --line:#304744; --edge:#526e66;
+      --accent:#8ee5c7; --cta:#8fe1c1; --cta-hover:#b1f6d8; --on-cta:#07332e; --soft:#1b3b35;
+      --danger:#ff9c8b; --caution:#ffc282; --warm:#3e3022; --focus:#82e8cb;
+      --sky:#102928; --haze:#294541; --sun:#ff9867; --cloud:#425955; --far:#476761;
+      --snow:#b9cec0; --mount:#577971; --ridge:#355b57; --middle:#2b5451; --hill:#1e4644;
+      --foam:#c3ad85; --lake:#2e736c; --wood:#113b39; --near:#071e20;
+    }
   }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column;
-         font: 15px/1.5 "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, "PingFang SC", sans-serif; }
-  main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px 28px; max-width: 420px; width: 100%; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: .5px; }
-  .tagline { color: var(--muted); font-size: 13.5px; margin-bottom: 22px; }
-  label.f { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 5px; }
-  input[type=text], input[type=password] { width: 100%; padding: 10px 12px; font: inherit; color: inherit;
-    background: var(--card); border: 1px solid var(--line); border-radius: 9px; }
-  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .mode { position: relative; }
-  .mode input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-  .mode span { display: block; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
-  .mode b { display: block; font-size: 14px; font-weight: 600; }
-  .mode small { color: var(--muted); font-size: 12px; }
-  .mode input:checked + span { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
-  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
-  button { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: inherit; padding: 10px 14px; }
-  button.primary { width: 100%; margin-top: 18px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 16px; }
-  button:disabled { opacity: .6; cursor: default; }
-  .msg { min-height: 22px; margin-top: 12px; font-size: 13.5px; color: var(--bad); }
-  .status { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 22%, transparent); }
-  .dot.warn { background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 22%, transparent); }
-  .who { color: var(--muted); margin: 4px 0 20px; font-size: 14px; }
-  .grid { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
-  .grid div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
-  .grid div:last-child { border-bottom: 0; }
-  .grid span:first-child { color: var(--muted); }
-  .grid span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
-  .note { color: var(--muted); font-size: 12.5px; margin-top: 14px; }
-  footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 28px 14px; color: var(--muted); font-size: 12px; max-width: 420px; width: 100%; margin: 0 auto; }
-  footer button { border: 0; background: none; color: var(--muted); padding: 2px 4px; font-size: 12px; text-decoration: underline; }
-  [hidden] { display: none !important; }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:var(--paper); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif; font-variant-numeric:tabular-nums; }
+  [hidden] { display:none!important }
+  h1,h2,p,fieldset,legend,dl,dd { margin:0; padding:0; border:0 }
+  button,input,a { font:inherit; color:inherit; -webkit-tap-highlight-color:transparent }
+  a { text-decoration:none }
+  button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex-shrink:0; padding:0 12px; min-height:38px; cursor:pointer; border:1px solid var(--edge); background:var(--surface); border-radius:7px; font-weight:550; white-space:nowrap }
+  button:disabled,[aria-disabled=true] { cursor:default; opacity:.65 }
+  .plain { padding:0 5px; background:none; border-color:transparent; min-height:32px }
+  .primary { color:var(--on-cta); background:var(--cta); border-color:transparent; font-weight:650 }
+  @media (hover:hover) {
+    button:enabled:hover,.btn:hover { background:var(--soft); border-color:var(--accent); color:var(--accent) }
+    .plain:enabled:hover { border-color:transparent }
+    .primary:enabled:hover { background:var(--cta-hover); color:var(--on-cta); border-color:transparent }
+  }
+  input:not([type=checkbox],[type=radio]) { width:100%; min-width:0; padding:9px 12px; height:44px; border:1px solid var(--edge); border-radius:7px; background:var(--surface); font-size:15px }
+  input::placeholder { color:var(--muted); opacity:1 }
+  input:disabled { color:var(--muted) }
+  input { accent-color:var(--accent) }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+  input:focus-visible { outline-offset:1px }
+  .icon { display:inline-block; flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+  .brand { display:flex; align-items:center; gap:10px; font-size:18px; line-height:1.2; font-weight:710; letter-spacing:-.55px; white-space:nowrap }
+  .brand svg { width:34px; height:34px; flex:none }
+  .scene { display:block; pointer-events:none; position:absolute; bottom:0; right:0; width:100%; height:100% }
+  .muted,small { color:var(--muted) }
+  small { font-size:12px }
+  .error { font-size:13px; line-height:1.6; color:var(--danger); overflow-wrap:anywhere }
+  .error:not(:empty) { margin-top:10px }
+  .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0 }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; flex-shrink:0 }
+  @media (prefers-color-scheme:dark) { .brand svg { outline:1px solid #7dcab650; border-radius:24% } }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }
+  html.hidden *,html.hidden *::before,html.hidden *::after { animation:none!important; transition:none!important }
+  body { --pad:clamp(18px,6.67vw,32px); background:var(--paper) }
+  #app { width:100%; max-width:540px; margin:auto; min-height:100dvh; display:flex; flex-direction:column }
+  .hero { position:relative; isolation:isolate; overflow:hidden; height:clamp(186px,min(53vw,33vh),270px); background:var(--sky); flex:none; padding:0 var(--pad) }
+  .scene { z-index:-1 }
+  .mast { display:flex; align-items:center; justify-content:space-between; gap:6px; height:31% }
+  .headline { position:absolute; top:33%; left:var(--pad) }
+  h1 { display:flex; align-items:center; gap:9px; font-size:clamp(25px,7.2vw,34px); letter-spacing:.01em; line-height:1.35; font-weight:700 }
+  #where { margin-top:5px; font-size:13px; font-weight:550; display:flex; align-items:center; gap:5px; color:var(--ink) }
+  #where svg { width:16px; height:16px }
+  #badge { width:21px; height:21px; color:var(--cta); stroke-width:2.5 }
+  #route { opacity:0; pointer-events:none; position:absolute; inset:0; width:100%; height:100%; transition:opacity .25s var(--ease) }
+  #trail { stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset .36s var(--ease) }
+  [data-state=connecting] #route,[data-state=connected] #route,[data-state=reconnecting] #route { opacity:1 }
+  [data-state=connecting] #trail { stroke-dashoffset:.44 }
+  [data-state=connected] #trail { stroke-dashoffset:0 }
+  [data-state=reconnecting] #trail { stroke-dashoffset:.66 }
+  #target { transform-box:fill-box; transform-origin:center; transform:scale(.55); transition:transform .25s var(--ease) }
+  [data-state=connected] #target { transform:scale(1) }
+  #updateLink { font-size:12px; min-height:32px; color:var(--accent); gap:4px; padding:0 3px }
+  #updateLink svg { width:16px; height:16px }
+  main { width:100%; padding:clamp(18px,3.6vh,32px) var(--pad) 16px; margin-block:auto; overflow-wrap:anywhere }
+  .label { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-weight:600 }
+  .field { position:relative; display:flex; align-items:center; margin-bottom:16px }
+  .field > svg { position:absolute; left:14px; color:var(--muted); pointer-events:none }
+  .field input:is(#user,#pass) { padding-left:43px; height:46px }
+  .field input#pass { padding-right:48px }
+  #reveal { position:absolute; right:5px; width:36px; height:36px; color:var(--muted) }
+  #rememberLabel { display:inline-flex; align-items:center; gap:6px; font-weight:400; font-size:13px; cursor:pointer; color:var(--muted) }
+  #remember { margin:0; width:15px; height:15px }
+  fieldset { min-width:0 }
+  legend { font-weight:600; margin-bottom:7px }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  .mode { position:relative; display:block; cursor:pointer }
+  .mode input { width:100%; height:100%; position:absolute; margin:0; opacity:0; inset:0; cursor:pointer }
+  .mode span { display:block; padding:11px 12px; border-radius:8px; background:var(--surface); border:1px solid var(--edge) }
+  .mode b { display:flex; align-items:center; justify-content:space-between; font-weight:600 }
+  .mode b::after { content:""; width:13px; height:13px; border:1.5px solid var(--edge); border-radius:50% }
+  .mode small { display:block; margin-top:2px; line-height:1.55 }
+  .mode input:checked + span { color:var(--accent); background:var(--soft); border-color:var(--accent) }
+  .mode input:checked + span b::after { border-color:var(--cta); background:var(--cta); box-shadow:inset 0 0 0 3px var(--soft) }
+  .mode input:focus-visible + span { outline:3px solid var(--focus); outline-offset:2px }
+  .wide { width:100%; height:48px; font-size:16px; gap:9px; margin-top:22px }
+  .wide svg { width:20px; height:20px; stroke-width:2 }
+  #form:has(#permission:not([hidden])) #go { margin-top:10px }
+  #go:disabled { opacity:1; cursor:wait }
+  .hint,.note { text-align:center; margin-top:12px; font-size:13px; color:var(--muted) }
+  .hint { color:var(--caution); font-weight:550 }
+  .note { font-size:12px }
+  #off { color:var(--accent); border-color:var(--accent); background:transparent }
+  #off:enabled:hover { background:var(--soft) }
+  .duration { text-align:center; color:var(--muted); font-size:13px; margin-bottom:14px }
+  #dur { font-size:clamp(36px,10vw,48px); font-weight:550; line-height:1.25; letter-spacing:.035em; color:var(--ink); display:block }
+  dl > div { display:flex; justify-content:space-between; align-items:center; min-height:41px; border-bottom:1px solid var(--line); gap:12px; padding:7px 0 }
+  dt { color:var(--muted); flex:none; display:flex; align-items:center; gap:9px; font-size:13px }
+  dt svg { width:16px!important; height:16px!important }
+  dd { text-align:right; font-weight:550 }
+  #lat { color:var(--accent) }
+  #update { margin-bottom:18px; padding-bottom:20px; border-bottom:1px solid var(--line) }
+  #update h2 { font-size:19px; line-height:1.4; margin-bottom:3px }
+  #meta { font-size:13px }
+  #notes { padding-left:20px; margin:12px 0; max-height:110px; overflow:auto }
+  li::marker { color:var(--accent) }
+  .warning { background:var(--warm); color:var(--caution); padding:10px 12px; font-size:13px; border-radius:6px; margin-top:12px }
+  .warning strong { display:block; margin-bottom:2px }
+  .actions { display:flex; gap:10px; margin-top:16px }
+  .actions button { flex:1; min-height:42px }
+  .actions .primary { flex:2 }
+  #progress { height:6px; overflow:hidden; border-radius:3px; background:var(--line); margin-top:16px }
+  #progressFill { height:100%; background:var(--cta); transform-origin:left; transition:transform .26s var(--ease) }
+  #restart { margin-top:12px; font-size:13px }
+  #update[data-active] + #stats .duration { display:flex; justify-content:space-between; align-items:center; margin:0; padding-block:6px; border-bottom:1px solid var(--line) }
+  #update[data-active] + #stats #dur { font-size:14px }
+  #update[data-active] + #stats dl { font-size:13px }
+  #update[data-active] + #stats dl > div { min-height:34px; padding:5px 0 }
+  #info { text-align:center; padding-block:32px; color:var(--muted) }
+  html { scroll-padding-bottom:65px }
+  footer { position:sticky; bottom:0; z-index:2; background:var(--paper); margin:0 var(--pad); box-shadow:0 15px 0 15px var(--paper); border-top:1px solid var(--line); padding:10px 0 13px; color:var(--muted); font-size:12px; display:flex; align-items:center; justify-content:space-between; gap:6px }
+  #quit { font-size:12px; padding-inline:1px; gap:5px }
+  #quit svg { width:15px; height:15px }
+  @media (max-height:630px) {
+    .hero { height:clamp(154px,30vh,188px) }
+    .headline { top:30% }
+    h1 { font-size:25px }
+    #where { margin-top:2px }
+    main { padding-block:15px }
+    .field { margin-bottom:11px }
+    .mode span { padding-block:8px }
+    .wide { margin-top:16px }
+    footer { padding-block:7px }
+  }
+  @media (max-width:365px) {
+    .brand { font-size:16px; gap:6px }
+    .brand svg { width:28px; height:28px }
+    .modes { gap:7px }
+    .mode span { padding-inline:8px }
+    .mode small { font-size:11.5px }
+    #updateLink .icon { display:none }
+    #where { font-size:12px }
+    h1 { font-size:23px }
+  }
+  @media (min-width:541px) {
+    body { background:var(--soft) }
+    #app { background:var(--paper); min-height:min(100dvh,820px); box-shadow:0 8px 50px #04282412 }
+    main { max-width:470px; margin:auto }
+    #app { margin-block:max(0px,calc((100dvh - 820px)/2)) }
+    footer { box-shadow:none }
+  }
 </style>
 </head>
 <body>
-<main>
-  <section id="loginView" hidden>
-    <h1 id="title">VPN</h1>
-    <div class="tagline">登录后，这台电脑的网络会经由美国出口。</div>
-    <form id="form">
-      <label class="f" for="user">用户名</label>
-      <input id="user" type="text" autocomplete="username" spellcheck="false" required>
-      <label class="f" for="pass">密码</label>
-      <input id="pass" type="password" autocomplete="current-password" required>
-      <label class="f">线路模式</label>
-      <div class="modes">
-        <label class="mode"><input type="radio" name="mode" value="global" checked><span><b>全局</b><small>全部走美国，打游戏用</small></span></label>
-        <label class="mode"><input type="radio" name="mode" value="split"><span><b>国内直连</b><small>国内网站不绕路</small></span></label>
-      </div>
-      <label class="check"><input id="remember" type="checkbox"> 记住密码</label>
-      <button class="primary" id="go">连接</button>
-      <div class="msg" id="msg" role="alert"></div>
-    </form>
-  </section>
-
-  <section id="onView" hidden>
-    <div class="status"><span class="dot" id="dot"></span><span id="stText">已连接</span></div>
-    <div class="who" id="who"></div>
-    <div class="grid">
-      <div><span>延迟</span><span id="lat">—</span></div>
-      <div><span>已用流量</span><span id="used">—</span></div>
-      <div><span>到期时间</span><span id="exp">—</span></div>
-      <div><span>已连接</span><span id="dur">—</span></div>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="hide" viewBox="0 0 24 24"><path d="m3 3 18 18M10 6Q17 4 22 12l-3 4M6 7q-2 1-4 5 6 10 15 5M10 10a3 3 0 0 0 4 4"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6.7 5.5a9 9 0 1 0 10.6 0"/></symbol>
+  <symbol id="signal" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V4"/></symbol>
+  <symbol id="traffic" viewBox="0 0 24 24"><path d="M7 20V4L3 8m4-4 4 4m6-4v16l4-4m-4 4-4-4"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+</svg>
+<div id="app">
+  <header class="hero">
+<svg class="scene" viewBox="0 0 480 240" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="air" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/><stop offset=".69" stop-color="var(--haze)"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".2" y2="1">
+      <stop stop-color="var(--foam)"/><stop offset="1" stop-color="var(--lake)"/>
+    </linearGradient>
+    <path id="pine" d="M0 0-2 9l1.2-.7L-4 15l2-.6-3.5 6.3 3.1-.8-4.3 7.5 3.6-1.1-5.3 7.3 4.6-.8-6 8.5 8.7-2.1V45h2.2v-5.8l8.7 2.1-5.8-8.5 4.2.9-5.3-7.6 3.7 1.2-4.5-7.7 3.5 1.2L2 14.3l2 .6-3.1-6.7L2 9Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 11) scale(.7)"/><use href="#pine" transform="translate(7 4) scale(.93)"/>
+      <use href="#pine" transform="translate(15 18) scale(.56)"/><use href="#pine" transform="translate(21 9) scale(.8)"/>
+      <use href="#pine" transform="translate(29 0)"/><use href="#pine" transform="translate(38 13) scale(.7)"/>
+      <use href="#pine" transform="translate(44 12) scale(.71)"/>
+    </g>
+    <g id="forest">
+      <use href="#grove"/><use href="#grove" transform="translate(48 7) scale(.85)"/>
+      <use href="#grove" transform="translate(85 -4) scale(1.1)"/><use href="#grove" transform="translate(132 12) scale(.72)"/>
+    </g>
+  </defs>
+  <path fill="url(#air)" d="M-580-120H610V240H-580Z"/>
+  <circle class="sun" fill="var(--sun)" cx="363" cy="94" r="39"/>
+  <g fill="var(--cloud)">
+    <path d="M240 94h28l14-3h32l12 2h16l23 3H240ZM376 62h16l13-3 18 1 12 3h53v2H365ZM-180 153H35l42 2H-120Z"/>
+    <path d="M294 106h60l15 2h-87ZM146 132h81l15 2h-73Z"/>
+  </g>
+  <g fill="none" stroke="var(--ridge)" stroke-width="1.6" stroke-linecap="round">
+    <path d="M255 75q6-1 9 3 3-6 9-7M232 86q4-1 6 2 2-4 6-5M277 85q3-1 5 2 1-3 5-4"/>
+  </g>
+  <!-- Distant ranges and sunlit faces -->
+  <path fill="var(--far)" d="M-550 205-399 196-311 187-269 192-237 188-164 186-70 165-4 169 28 164 51 169 76 166 106 173 139 163 159 166 193 153 216 154 240 140 254 145 281 124 306 136 372 112 400 116 428 98 459 109 509 86 600 77V240H-550Z"/>
+  <path fill="var(--mount)" d="m104 193 59-20 21-3 22-13 9 2 27-18 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13 16 6 20-12 19 6 16-11 18 8 43-19 55 31 35 64Z"/>
+  <path fill="var(--snow)" d="m205 158 37-17 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13-19-8-8 2-16-15 4 15-15-13-10 14 3-11-14 12-2 9-15 5-12 10-6-6Z"/>
+  <path fill="var(--ridge)" d="m306 94 15 11 7 10 11 5 13 13 17 5 25-15 14 9 14-10 13-9 14 7 39-11v86l-292 1 55-22 14-16 22-11 20-28-5 18 12-7-5 10 13-5-3-11 14 9-11-16 8 4-11-10Z"/>
+  <path fill="var(--mount)" d="m306 94 13 17 7 2-7-8ZM254 171l30-12 18-19-12 21 15-7 11-13-4 11 13-6-3-4 22 6 13-4 12 2-34 11-11 10-48 7Z"/>
+  <path fill="var(--middle)" d="M-490 224-250 202-191 204-157 195-83 189-17 178 7 179 26 175 73 180 89 178 109 180 156 173 182 175 204 171 234 178 273 171 295 172 331 157 357 155 378 142 400 144 421 136 431 137 473 114 562 121V240H-490Z"/>
+  <path fill="url(#water)" d="M-438 195 81 190 246 183 451 187 534 240H-438Z"/>
+  <path fill="var(--foam)" d="m168 201 76-1 9 1-38 1ZM266 192l37-1-4 1-19 1ZM190 211l98-2-23 2h-26l-29 2ZM238 221l48-2-7 2-76 2ZM310 204l35-2-13 2ZM116 198l42-1-13 1Z"/>
+  <g fill="var(--hill)">
+    <path d="M-512 223-358 220-211 206-80 179-4 171 30 177 60 181 107 184 158 192 219 195 158 198-159 233-404 240ZM279 184l39-5 17-5 42-4 38-18 28-4 52-19 47-23v96l-157-10Z"/>
+    <use href="#forest" transform="translate(-12 166) scale(.32)"/><use href="#forest" transform="translate(38 173) scale(.23)"/><use href="#forest" transform="translate(75 177) scale(.22)"/><use href="#forest" transform="translate(110 182) scale(.2)"/>
+    <use href="#forest" transform="translate(309 171) scale(.19)"/><use href="#forest" transform="translate(337 161) scale(.29)"/><use href="#forest" transform="translate(379 146) scale(.38)"/>
+  </g>
+  <g fill="var(--wood)">
+    <path d="M-509 240-335 235-203 232-78 190 0 175 21 181 42 189 88 191 107 197 169 204 211 206 125 211 72 225ZM306 199l42-8 36-1 21-7 52-13 53-33v86l-60-10-47-9Z"/>
+    <use href="#forest" transform="translate(-73 165) scale(.78)"/><use href="#forest" transform="translate(5 172) scale(.52)"/>
+    <use href="#forest" transform="translate(78 182) scale(.41)"/><use href="#grove" transform="translate(139 193) scale(.25)"/>
+    <use href="#forest" transform="translate(328 179) scale(.37)"/><use href="#forest" transform="translate(378 163) scale(.57)"/>
+    <use href="#forest" transform="translate(412 140) scale(.83)"/>
+  </g>
+  <g fill="var(--near)">
+    <path d="M-580 240-244 236-130 220-14 188 46 202 102 214 161 216 205 222 160 227l-32 2 66 4 51 7ZM249 240l56-11 25-2 30-12 32-4 46-21 44-16 111-33v99Z"/>
+    <use href="#forest" transform="translate(-99 170) scale(1.1)"/><use href="#forest" transform="translate(-5 170) scale(1.03)"/>
+    <use href="#grove" transform="translate(117 199) scale(.43)"/><use href="#pine" transform="translate(22 165) scale(1.25)"/>
+    <use href="#grove" transform="translate(325 201) scale(.5)"/><use href="#grove" transform="translate(347 182) scale(.85)"/>
+    <use href="#forest" transform="translate(384 155) scale(1.3)"/><use href="#pine" transform="translate(432 115) scale(2.15)"/>
+    <use href="#pine" transform="translate(469 81) scale(2.84)"/><use href="#pine" transform="translate(453 131) scale(1.86)"/>
+  </g>
+</svg>
+    <svg id="route" viewBox="0 0 480 240" preserveAspectRatio="none" aria-hidden="true">
+      <path id="trail" pathLength="1" d="M124 201Q224 105 354 184" fill="none" stroke="#fff5dc" stroke-width="2.2"/>
+      <circle cx="124" cy="201" r="4.5" fill="#f57b45" stroke="#fff8de" stroke-width="2.5"/>
+      <g id="target"><circle cx="354" cy="184" r="12" fill="#fff6d9" opacity=".4"/><circle cx="354" cy="184" r="6.5" fill="#f57b45" stroke="#fff8de" stroke-width="3"/></g>
+    </svg>
+    <div class="mast">
+      <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#0b4741"/>
+  <circle cx="43" cy="17" r="7" fill="#ff8957"/>
+  <path fill="#fffbeb" d="M5 49 23 13l11 22 7-12 18 26H48l-7-10-8 13-10-21-9 18Z"/>
+</svg> Moneypower VPN</div>
+      <button id="updateLink" class="plain" hidden><svg class="icon" aria-hidden="true"><use href="#download"/></svg><span id="linkLabel">有新版本</span></button>
     </div>
-    <button class="primary" id="off">断开</button>
-    <div class="note">关闭这个窗口不会断开连接。想再打开它，重新运行 VPN 即可。</div>
-  </section>
-</main>
-<footer><span id="ver"></span><button id="quit">退出程序</button></footer>
-
+    <div class="headline">
+      <h1 role="status" aria-live="polite"><span id="status">正在启动</span><svg class="icon" id="badge" aria-hidden="true" viewBox="0 0 24 24" hidden><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg></h1>
+      <div id="where"><svg class="icon" aria-hidden="true"><use href="#pin"/></svg><span id="line">美国线路</span></div>
+    </div>
+  </header>
+  <main>
+    <form id="form" hidden>
+      <fieldset id="credentials">
+        <label class="label" for="user">用户名</label>
+        <div class="field"><svg class="icon" aria-hidden="true"><use href="#person"/></svg><input id="user" type="text" placeholder="请输入用户名" autocomplete="username" spellcheck="false" required></div>
+        <div class="label">
+          <label for="pass">密码</label>
+          <label id="rememberLabel"><input id="remember" type="checkbox">记住密码</label>
+        </div>
+        <div class="field"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><input id="pass" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+          <button type="button" id="reveal" class="plain" aria-label="显示密码"><svg class="icon" aria-hidden="true"><use href="#eye"/></svg></button>
+        </div>
+        <fieldset>
+          <legend>线路模式</legend>
+          <div class="modes">
+            <label class="mode"><input type="radio" name="mode" value="global" checked><span><b>全局</b><small>全部走美国，适合游戏</small></span></label>
+            <label class="mode"><input type="radio" name="mode" value="split"><span><b>国内直连</b><small>国内网站不绕路</small></span></label>
+          </div>
+        </fieldset>
+      </fieldset>
+      <p class="hint" id="permission" role="status" hidden>如果系统弹出权限提示，请点「是」。</p>
+      <button class="primary wide" id="go"><svg class="icon" aria-hidden="true"><use href="#power"/></svg><span id="goLabel">连接</span></button>
+    </form>
+    <div id="session" hidden>
+      <section id="update" aria-labelledby="updateTitle" hidden>
+        <h2 id="updateTitle" aria-live="polite" tabindex="-1"></h2>
+        <p class="muted" id="meta"></p>
+        <ul id="notes"></ul>
+        <div class="warning" id="notice"><strong>正在打游戏请先点「稍后」。</strong>下载时不会断线。安装时 VPN 会断开几秒，程序会自动重启。</div>
+        <div id="progress" role="progressbar" aria-label="下载进度" aria-valuemin="0" aria-valuemax="100" hidden><div id="progressFill"></div></div>
+        <p id="restart" role="status" hidden></p>
+        <p id="updateError" class="error" role="alert"></p>
+        <div class="actions" id="updateActions">
+          <button id="later">稍后</button><button class="primary" id="install">立即更新</button>
+        </div>
+      </section>
+      <div id="stats">
+        <div class="duration">已连接时长<time id="dur">00:00:00</time></div>
+        <dl>
+          <div><dt><svg class="icon" aria-hidden="true"><use href="#person"/></svg>用户名</dt><dd id="who"></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true"><use href="#signal"/></svg>延迟</dt><dd id="lat"></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true"><use href="#traffic"/></svg>已用流量</dt><dd id="used"></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>到期时间</dt><dd id="exp"></dd></div>
+        </dl>
+        <button class="wide" id="off"><svg class="icon" aria-hidden="true"><use href="#power"/></svg><span id="offLabel">断开连接</span></button>
+        <p class="note">关闭窗口不会断开连接。重新运行程序即可打开窗口。</p>
+      </div>
+    </div>
+    <p id="info" role="status" hidden></p>
+    <p id="msg" class="error" role="alert"></p>
+    <p id="network" class="error" role="alert"></p>
+  </main>
+  <footer><span id="ver"></span><button id="quit" class="plain"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg>退出程序</button></footer>
+</div>
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
-const token = new URLSearchParams(location.search).get('t') || '';
-let filled = false, busy = false, usingSaved = false, stopped = false;
-
-async function api(method, path, body) {
-  const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json', 'X-Token': token },
-    body: body === undefined ? undefined : JSON.stringify(body) });
-  let data = {}; try { data = await res.json(); } catch (e) {}
-  if (!res.ok) throw new Error(data.error || '程序没有响应，请重新运行 VPN。');
-  return data;
+function put(node, value) {
+  const next = String(value ?? '');
+  if (node.textContent === next) return false;
+  node.textContent = next;
+  return true;
 }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function motion(node, frames, duration = 240) {
+  if (!node || document.hidden || reduced.matches || !node.animate) return;
+  return node.animate(frames, {duration, easing:'cubic-bezier(.2,.72,.24,1)'});
+}
+function appear(node, distance = 6) {
+  return motion(node, [{opacity:0, transform:'translateY(' + distance + 'px)'}, {opacity:1, transform:'none'}]);
+}
+function syncMotion() {
+  document.documentElement.classList.toggle('hidden', document.hidden);
+  if (document.hidden || reduced.matches) {
+    for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } }
+  }
+}
+document.addEventListener('visibilitychange', syncMotion);
+reduced.addEventListener('change', syncMotion);
+syncMotion();
 
-function fmtBytes(n) {
+// Apply the newest snapshot only after the pointer's click has been delivered.
+let held = false, pendingPaint;
+function paint(fn) {
+  if (held) pendingPaint = fn;
+  else { pendingPaint = null; fn(); }
+}
+document.addEventListener('pointerdown', () => { held = true; }, true);
+function release() {
+  held = false;
+  setTimeout(() => { if (!held && pendingPaint) paint(pendingPaint); }, 0);
+}
+document.addEventListener('pointerup', release, true);
+document.addEventListener('pointercancel', release, true);
+window.addEventListener('blur', release);
+function bytes(n) {
+  n = Number(n) || 0;
   if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(2) + ' GB';
   if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(1) + ' MB';
-  return Math.round(n / 1024) + ' KB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
+  return n + ' B';
 }
-function fmtDur(s) {
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-  return h > 0 ? h + ' 小时 ' + m + ' 分' : m > 0 ? m + ' 分钟' : '不到 1 分钟';
+const token = new URLSearchParams(location.search).get('t') || '';
+let firstVersion, snapshot, filled = false, savedName = null, stopped = false;
+let command = '', revision = 0, polling = false, commandError = '', dismissedMessage = '';
+let deferred = '', updateError = '', installing = false, offlineSince = 0;
+let clockOrigin = 0, clockSeconds = 0, lastClock = 0;
+const labels = {idle:'未连接', connecting:'正在连接', connected:'已连接', reconnecting:'正在重连', exiting:'正在退出', quit:'已退出', installing:'正在安装', restarting:'正在重启'};
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch('/api/' + path, {
+      method, headers:{'Content-Type':'application/json', 'X-Token':token}, cache:'no-store',
+      body:body === undefined ? undefined : JSON.stringify(body),
+      signal:AbortSignal.timeout(path === 'connect' ? 45000 : path === 'state' ? 3800 : 15000)
+    });
+  } catch { throw new Error('暂时联系不上程序，正在重试…'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new Error(data.error || '请求失败，请重试。');
+  if (path !== 'quit' && !data.state) throw new Error('程序暂时没有响应，正在重试…');
+  return data;
 }
-
-function render(s) {
-  document.title = s.name || 'VPN';
-  $('title').textContent = s.name || 'VPN';
-  $('ver').textContent = 'v' + s.version;
-  const on = s.state === 'connected' || s.state === 'reconnecting';
-  $('loginView').hidden = on; $('onView').hidden = !on;
-  if (on) {
-    const re = s.state === 'reconnecting';
-    $('dot').className = 'dot' + (re ? ' warn' : '');
-    $('stText').textContent = re ? '网络不稳，正在重连…' : '已连接';
-    $('who').textContent = s.username + ' · ' + (s.mode === 'split' ? '国内直连' : '全局');
-    $('lat').textContent = re || !s.latency_ms ? '—' : s.latency_ms + ' ms';
-    const a = s.account || {};
-    $('used').textContent = fmtBytes(a.used_bytes || 0) + (a.quota_bytes > 0 ? ' / ' + fmtBytes(a.quota_bytes) : '（不限）');
-    $('exp').textContent = a.expires_at || '长期有效';
-    $('dur').textContent = fmtDur(s.connected_seconds || 0);
+function reveal(show) {
+  $('pass').type = show ? 'text' : 'password';
+  $('reveal').setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  $('reveal').querySelector('use').setAttribute('href', show ? '#hide' : '#eye');
+}
+$('reveal').onclick = () => reveal($('pass').type === 'password');
+function savedHint() {
+  const available = savedName !== null && $('user').value.trim() === savedName;
+  $('pass').required = !available;
+  $('pass').placeholder = available ? '••••••••（已保存）' : '请输入密码';
+  return available;
+}
+function fill(s) {
+  const saved = s.saved || {};
+  $('user').value = saved.username || '';
+  savedName = saved.has_password && saved.username ? saved.username : null;
+  $('remember').checked = Boolean(saved.remember);
+  $('form').elements.mode.value = saved.mode === 'split' ? 'split' : 'global';
+  savedHint();
+  filled = true;
+}
+$('user').oninput = savedHint;
+$('form').oninput = () => { commandError = ''; dismissedMessage = snapshot?.message; put($('msg'), ''); };
+function clockTick() {
+  if (document.hidden || $('session').hidden || $('stats').hidden) return;
+  const t = Math.max(0, clockSeconds + Math.floor((performance.now() - clockOrigin) / 1000));
+  if (t === lastClock && $('dur').dateTime) return;
+  lastClock = t;
+  $('dur').dateTime = 'PT' + t + 'S';
+  put($('dur'), [Math.floor(t/3600), Math.floor(t/60)%60, t%60].map(n => String(n).padStart(2,'0')).join(':'));
+}
+function status(next) {
+  if ($('app').dataset.state === next) return;
+  $('app').dataset.state = next;
+  put($('status'), labels[next]);
+  $('badge').toggleAttribute('hidden', next !== 'connected');
+  appear($('status'), 5);
+}
+function showUpdate(u, on) {
+  const phase = u?.phase;
+  const optional = phase === 'available' || phase === 'error';
+  const collapsed = optional && deferred === u.version + '/' + phase;
+  const visible = !!u && !collapsed && (on || !optional || phase === 'error');
+  $('updateLink').hidden = !collapsed;
+  put($('linkLabel'), phase === 'error' ? '更新失败' : '有新版本');
+  const wasHidden = $('update').hidden;
+  $('update').hidden = !visible;
+  $('update').toggleAttribute('data-active', visible);
+  if (!visible) return;
+  const pct = Math.max(0, Math.min(100, Math.round(Number(u.progress) || 0)));
+  const title = phase === 'installing' ? (offlineSince ? '正在重启…' : '正在安装新版本…') :
+    phase === 'downloading' ? '正在下载 ' + pct + '%' : phase === 'error' ? '更新失败' : '发现新版本';
+  put($('updateTitle'), title + (optional ? ' v' + u.version : ''));
+  put($('meta'), (optional ? '' : 'v' + u.version + ' · ') + u.released + ' 发布 · ' + bytes(u.size));
+  const notes = u.notes || [];
+  $('notes').hidden = !optional || !notes.length;
+  if (optional) {
+    notes.forEach((note, i) => put($('notes').children[i] || $('notes').appendChild(document.createElement('li')), note));
+    while ($('notes').childElementCount > notes.length) $('notes').lastElementChild.remove();
+  }
+  $('notice').hidden = !optional;
+  $('updateActions').hidden = !optional;
+  put($('install'), command === 'update' ? '正在开始…' : phase === 'error' ? '重试' : '立即更新');
+  $('install').disabled = !!command || (!on && phase !== 'error');
+  $('later').disabled = !!command;
+  $('progress').hidden = phase !== 'downloading';
+  if (phase === 'downloading' && $('progress').getAttribute('aria-valuenow') !== String(pct)) {
+    $('progress').setAttribute('aria-valuenow', pct);
+    $('progressFill').style.transform = 'scaleX(' + pct / 100 + ')';
+  }
+  $('restart').hidden = optional;
+  put($('restart'), phase === 'downloading' ? '下载时不会断线，下载完成后会自动安装并重启。' :
+    offlineSince && Date.now() - offlineSince >= 40000 ? '重启时间较长，请手动重新打开 Moneypower VPN。' : 'VPN 会短暂断开，请等待程序重新启动。');
+  put($('updateError'), updateError || (phase === 'error' ? u.error || '更新未完成，请重试。' : ''));
+  if (wasHidden) appear($('update'));
+}
+function render() {
+  if (stopped || !snapshot) return;
+  const s = snapshot, u = s.update;
+  const on = ['connected','reconnecting'].includes(s.state);
+  const connecting = command === 'connect' || s.state === 'connecting';
+  const state = installing ? (offlineSince ? 'restarting' : 'installing') : connecting ? 'connecting' : s.state;
+  const showSession = on || installing || u?.phase === 'downloading' ||
+    (u?.phase === 'error' && deferred !== u.version + '/error');
+  const changed = $('session').hidden === showSession;
+  status(state);
+  put($('line'), on ? '美国线路 · ' + (s.mode === 'split' ? '国内直连' : '全局') : '美国线路');
+  $('session').hidden = !showSession;
+  $('form').hidden = showSession;
+  $('credentials').disabled = connecting;
+  $('go').disabled = !!command || connecting;
+  $('permission').hidden = !connecting;
+  put($('goLabel'), connecting ? '连接中…' : '连接');
+  $('quit').disabled = !!command || installing;
+  put($('msg'), commandError || (!showSession && !connecting && s.message !== dismissedMessage ? s.message : ''));
+  if (showSession) {
+    if (on) {
+      filled = false;
+      const a = s.account || {};
+      put($('who'), s.username);
+      put($('lat'), state === 'reconnecting' || !s.latency_ms ? '—' : s.latency_ms + ' ms');
+      put($('used'), bytes(a.used_bytes) + (a.quota_bytes ? ' / ' + bytes(a.quota_bytes) : '（不限）'));
+      put($('exp'), a.expires_at || '长期有效');
+    }
+    $('stats').hidden = !on || installing;
+    $('off').disabled = !!command;
+    put($('offLabel'), command === 'disconnect' ? '正在断开…' : '断开连接');
+    clockTick();
+  } else if (!filled) fill(s);
+  showUpdate(u, on);
+  if (changed) appear(showSession ? $('session') : $('form'));
+}
+function receive(s) {
+  if (!firstVersion && s.version) firstVersion = s.version;
+  if (s.version && firstVersion !== s.version) {
+    stopped = true;
+    location.reload();
     return;
   }
-  if (!filled) {
-    filled = true;
-    $('user').value = s.saved.username || '';
-    $('remember').checked = !!s.saved.remember;
-    document.querySelector('input[name=mode][value=' + (s.saved.mode === 'split' ? 'split' : 'global') + ']').checked = true;
-    if (s.saved.has_password) { usingSaved = true; $('pass').required = false; $('pass').placeholder = '••••••••（已保存）'; }
-    ($('user').value ? $('pass') : $('user')).focus();
+  const previous = snapshot;
+  if (previous?.update?.phase !== s.update?.phase || previous?.update?.version !== s.update?.version) {
+    updateError = ''; deferred = '';
   }
-  if (!busy) {
-    $('go').disabled = false; $('go').textContent = '连接';
-    if (s.message) $('msg').textContent = s.message;
-  }
+  if (previous && previous.state !== s.state) { commandError = ''; dismissedMessage = ''; }
+  snapshot = s;
+  offlineSince = 0;
+  installing = s.update?.phase === 'installing';
+  put($('network'), '');
+  put($('ver'), 'v' + s.version + ' · ' + s.released + ' 发布');
+  clockSeconds = s.connected_seconds || 0;
+  clockOrigin = performance.now();
+  render();
 }
-
 async function poll() {
-  if (stopped) return;
-  try { render(await api('GET', '/api/state')); }
-  catch (e) { if (!busy) $('msg').textContent = e.message; }
-}
-
-$('user').addEventListener('input', () => {   // 换了用户名，保存的密码就不适用了
-  if (usingSaved) { usingSaved = false; $('pass').required = true; $('pass').placeholder = ''; }
-});
-
-$('form').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (busy) return;
-  busy = true; $('msg').textContent = '';
-  $('go').disabled = true; $('go').textContent = '连接中…';
-  $('msg').style.color = 'var(--muted)'; $('msg').textContent = '如果弹出系统权限提示，请点「是」。';
+  if (stopped || polling) return;
+  const at = revision;
+  polling = true;
   try {
-    const pass = $('pass').value;
-    render(await api('POST', '/api/connect', {
-      username: $('user').value.trim(), password: pass, use_saved: usingSaved && !pass,
-      mode: document.querySelector('input[name=mode]:checked').value, remember: $('remember').checked,
-    }));
-    $('pass').value = ''; filled = false;
-    $('msg').textContent = '';
-  } catch (err) { $('msg').style.color = ''; $('msg').textContent = err.message; }
-  $('msg').style.color = '';
-  busy = false; $('go').disabled = false; $('go').textContent = '连接';
-});
-
-$('off').onclick = async () => {
-  $('off').disabled = true;
-  try { render(await api('POST', '/api/disconnect', {})); } catch (e) {}
-  $('off').disabled = false;
+    const s = await api('GET', 'state');
+    paint(() => { if (!stopped && at === revision && !command) receive(s); });
+  } catch (err) {
+    if (!stopped && at === revision && !command) {
+      if (installing) { offlineSince ||= Date.now(); render(); }
+      else put($('network'), err.message);
+    }
+  } finally { polling = false; }
+}
+async function request(name, body = {}) {
+  if (command || stopped) return;
+  command = name; revision++; commandError = ''; updateError = ''; dismissedMessage = '';
+  render();
+  if (name === 'quit') { stopped = true; status('exiting'); }
+  try {
+    const s = await api('POST', name, body);
+    if (name === 'quit') return;
+    if (name === 'connect') {
+      $('pass').value = ''; reveal(false); filled = false;
+    }
+    command = '';
+    receive(s);
+  } catch (err) {
+    if (name === 'update') updateError = err.message;
+    else commandError = err.message;
+  } finally {
+    revision++; command = '';
+    if (name === 'quit') {
+      status('quit');
+      for (const id of ['form','session','quit','updateLink','network','msg']) $(id).hidden = true;
+      $('info').hidden = false;
+      put($('info'), '已断开并退出，可以关闭这个窗口了。');
+      window.close();
+    } else render();
+  }
+}
+$('form').onsubmit = event => {
+  event.preventDefault();
+  const username = $('user').value.trim(), password = $('pass').value;
+  if (!username) { put($('msg'), '请输入用户名。'); $('user').focus(); return; }
+  request('connect', {username,password,use_saved:savedHint() && !password,
+    mode:$('form').elements.mode.value,remember:$('remember').checked});
 };
-
-$('quit').onclick = async () => {
-  stopped = true;
-  try { await api('POST', '/api/quit', {}); } catch (e) {}
-  document.body.innerHTML = '<main><div class="tagline">已断开并退出，可以关闭这个窗口了。</div></main>';
-  window.close();
+$('off').onclick = () => request('disconnect');
+$('quit').onclick = () => request('quit');
+$('install').onclick = () => request('update');
+$('later').onclick = () => {
+  deferred = snapshot.update.version + '/' + snapshot.update.phase;
+  render(); $('updateLink').focus({preventScroll:true});
 };
-
-poll(); setInterval(poll, 2000);
+$('updateLink').onclick = () => {
+  deferred = ''; render(); $('updateTitle').focus();
+};
+poll();
+setInterval(poll, 2000);
+setInterval(clockTick, 1000);
 </script>
 </body>
 </html>

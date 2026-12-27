@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="title desc">
+<title id="title">Cloudflare · 添加域名记录 · 示意图</title><desc id="desc">选择 A、填写 vpn 和你的公网 IP，关闭代理，确认灰色 DNS only。TTL 保持 Auto，点 Save。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="540" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">Cloudflare · 添加域名记录</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="440" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<rect x="46" y="90" width="179" height="403" rx="10" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<text x="64" y="136" font-size="20" fill="#153b37" font-weight="650" text-anchor="start">example.com</text>
+<path d="M190 174l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<text x="65" y="185" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">DNS</text>
+<rect x="57" y="203" width="157" height="47" rx="7" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<text x="76" y="235" font-size="21" fill="#096557" font-weight="650" text-anchor="start">Records</text>
+<text x="253" y="132" font-size="26" fill="#153b37" font-weight="650" text-anchor="start">Add record</text>
+<circle cx="270" cy="178" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="270" y="185" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="297" y="186" font-size="20" fill="#506b65" font-weight="600" text-anchor="start">Type</text>
+<rect x="254" y="208" width="125" height="50" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="270" y="241" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">A</text>
+<path d="M349 230l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<circle cx="413" cy="178" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="413" y="185" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="440" y="186" font-size="20" fill="#506b65" font-weight="600" text-anchor="start">Name</text>
+<rect x="397" y="208" width="172" height="50" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="413" y="241" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">vpn</text>
+<circle cx="603" cy="178" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="603" y="185" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="630" y="186" font-size="20" fill="#506b65" font-weight="600" text-anchor="start">IPv4 address</text>
+<rect x="587" y="208" width="306" height="50" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="603" y="241" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">203.0.113.8</text>
+<circle cx="270" cy="298" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="270" y="305" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<text x="298" y="306" font-size="21" fill="#153b37" font-weight="650" text-anchor="start">Proxy status</text>
+<rect x="254" y="324" width="321" height="63" rx="9" fill="#e5f3ec" stroke="#096557" stroke-width="2"/>
+<g transform="translate(291 358)">
+<path d="M-12 9a9 9 0 0 1 0-18 13 13 0 0 1 25 1 9 9 0 0 1 0 17Z" fill="#738683" stroke="none" stroke-width="0"/>
+</g>
+<text x="330" y="363" font-size="22" fill="#096557" font-weight="650" text-anchor="start">DNS only</text>
+<rect x="460" y="342" width="50" height="27" rx="13.5" fill="#748885"/>
+<circle cx="474" cy="355.5" r="10" fill="#fff"/>
+<text x="536" y="364" font-size="21" fill="#096557" font-weight="700" text-anchor="start">对</text>
+<rect x="593" y="324" width="300" height="63" rx="9" fill="#fff1e3" stroke="#efd6bd" stroke-width="2"/>
+<g transform="translate(630 358)">
+<path d="M-12 9a9 9 0 0 1 0-18 13 13 0 0 1 25 1 9 9 0 0 1 0 17Z" fill="#ec772c" stroke="none" stroke-width="0"/>
+</g>
+<text x="667" y="363" font-size="21" fill="#a64520" font-weight="650" text-anchor="start">代理开启</text>
+<rect x="778" y="342" width="50" height="27" rx="13.5" fill="#e16b21"/>
+<circle cx="814" cy="355.5" r="10" fill="#fff"/>
+<text x="851" y="364" font-size="21" fill="#a64520" font-weight="700" text-anchor="start">错</text>
+<path d="M254 412L892 412" fill="none" stroke="#c9dcd6" stroke-width="2"/>
+<circle cx="270" cy="456" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="270" y="463" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="299" y="464" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">TTL</text>
+<rect x="367" y="431" width="180" height="50" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="383" y="464" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">Auto</text>
+<path d="M517 453l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<rect x="751" y="431" width="141" height="50" rx="8" fill="#096557" stroke="#096557" stroke-width="2"/>
+<text x="821.5" y="464" font-size="22" fill="#ffffff" font-weight="650" text-anchor="middle">Save</text>
+</g></svg>

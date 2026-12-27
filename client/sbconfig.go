@@ -60,6 +60,8 @@ func buildSingboxConfig(p *Profile, username, password string, o sbOptions) map[
 		map[string]any{"protocol": "dns", "action": "hijack-dns"},
 		// 账号信息接口：虚拟域名，必须走隧道，由服务端转到面板
 		map[string]any{"domain": []string{internalHostOf(p.MeURL)}, "outbound": "proxy"},
+		// 服务端只接受 IP 地址，不接受域名（防止有人借域名访问服务器的内网），所以在这边先解析好
+		map[string]any{"action": "resolve", "strategy": "ipv4_only"},
 		// 局域网（打印机、NAS、路由器后台）永远直连
 		map[string]any{"ip_is_private": true, "outbound": "direct"},
 	}

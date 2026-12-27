@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="title desc">
+<title id="title">Cloudflare · 创建 API Token · 示意图</title><desc id="desc">Token name 可填 moneypower-vpn，在 Policies 里选择 Edit zone DNS。权限数量为示意。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="520" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">Cloudflare · 创建 API Token</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="420" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<text x="62" y="126" font-size="27" fill="#153b37" font-weight="700" text-anchor="start">Create token</text>
+<circle cx="81" cy="182" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="81" y="189" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="113" y="190" font-size="21" fill="#506b65" font-weight="600" text-anchor="start">Token name</text>
+<rect x="277" y="155" width="615" height="54" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="293" y="190" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">moneypower-vpn</text>
+<text x="64" y="257" font-size="23" fill="#153b37" font-weight="650" text-anchor="start">Policies</text>
+<text x="885" y="255" font-size="19" fill="#506b65" font-weight="550" text-anchor="end">权限数量（示例）</text>
+<rect x="63" y="275" width="831" height="57" rx="8" fill="#ffffff" stroke="#c9dcd6" stroke-width="2"/>
+<text x="126" y="311" font-size="22" fill="#153b37" font-weight="500" text-anchor="start">Start from scratch</text>
+<text x="827" y="311" font-size="20" fill="#506b65" font-weight="550" text-anchor="end">0 项权限</text>
+<path d="M857 297l6 6-6 6" fill="none" stroke="#506b65" stroke-width="2.5"/>
+<rect x="63" y="341" width="831" height="57" rx="8" fill="#e5f3ec" stroke="#096557" stroke-width="2"/>
+<circle cx="93" cy="369" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="93" y="376" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="126" y="377" font-size="22" fill="#096557" font-weight="650" text-anchor="start">Edit zone DNS</text>
+<text x="827" y="377" font-size="20" fill="#506b65" font-weight="550" text-anchor="end">1 项权限</text>
+<path d="M850 375l15-15 6 6-15 15-8 2Z M862 363l6 6" fill="none" stroke="#096557" stroke-width="2.5"/>
+<rect x="63" y="407" width="831" height="57" rx="8" fill="#ffffff" stroke="#c9dcd6" stroke-width="2"/>
+<text x="126" y="443" font-size="22" fill="#153b37" font-weight="500" text-anchor="start">Read analytics &amp; logs</text>
+<text x="827" y="443" font-size="20" fill="#506b65" font-weight="550" text-anchor="end">2 项权限</text>
+<path d="M857 429l6 6-6 6" fill="none" stroke="#506b65" stroke-width="2.5"/>
+</g></svg>

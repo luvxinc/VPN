@@ -24,7 +24,7 @@ import (
 )
 
 // Config 是面板自身的配置，保存在 <dir>/config.json。
-// Hysteria 的配置（hysteria.yaml）在 init 时一次性生成，之后面板不再改它。
+// Hysteria 的配置（hysteria.yaml）由它和 own_ips.txt 生成，见 guard.go。
 type Config struct {
 	AdminUser     string `json:"admin_user"`
 	AdminPassHash string `json:"admin_pass_hash"`
@@ -38,10 +38,14 @@ type Config struct {
 	ListenPort    int    `json:"listen_port"` // Hysteria 在本机监听的 UDP 端口
 	SNI           string `json:"sni"`
 	PollSeconds   int    `json:"poll_seconds"`
+
+	CloudflareToken string `json:"cloudflare_token,omitempty"` // 只能改一个域名 DNS 的 API Token
+	CloudflareAuto  bool   `json:"cloudflare_auto,omitempty"`  // 公网 IP 变了自动改域名
 }
 
 func configPath(dir string) string { return filepath.Join(dir, "config.json") }
 func usersPath(dir string) string  { return filepath.Join(dir, "users.json") }
+func sessPath(dir string) string   { return filepath.Join(dir, "sessions.json") }
 func certPath(dir string) string   { return filepath.Join(dir, "cert.pem") }
 func keyPath(dir string) string    { return filepath.Join(dir, "key.pem") }
 func hyPath(dir string) string     { return filepath.Join(dir, "hysteria.yaml") }
@@ -193,20 +197,23 @@ func portOf(listen string) string {
 	return listen
 }
 
-// privateCIDRs 是拒绝客户端访问的地址段：本机、家里局域网、Tailscale 网段。
-// 朋友的电脑不应该能通过隧道摸到你家里的其他设备。
-var privateCIDRs = []string{
-	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
-	"172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10",
-}
+// ipv4Literal 匹配规范写法的 IPv4 地址。不接受前导零：012.0.0.1 会被系统当成八进制的 10.0.0.1。
+const ipv4Literal = `^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$`
 
 // internalHost 是客户端经隧道访问账号信息接口时用的虚拟域名，由 ACL 劫持到本机。
 const internalHost = "vpn.internal"
 
 func renderHysteriaConfig(dir string, c *Config) string {
 	var cidrs []string
-	for _, n := range privateCIDRs {
+	for _, n := range blockedCIDRs {
 		cidrs = append(cidrs, fmt.Sprintf(`cidr("%s")`, n))
+	}
+	for _, ip := range loadOwnIPs(dir) {
+		bits := 32
+		if strings.Contains(ip, ":") {
+			bits = 128
+		}
+		cidrs = append(cidrs, fmt.Sprintf(`cidr("%s/%d")`, ip, bits))
 	}
 	abs := func(p string) string {
 		a, err := filepath.Abs(p)
@@ -215,7 +222,7 @@ func renderHysteriaConfig(dir string, c *Config) string {
 		}
 		return a
 	}
-	return fmt.Sprintf(`# 由 vpn-server init 生成。改完后需要重启 Hysteria（会断开所有在线连接）。
+	return fmt.Sprintf(`# 由 vpn-server 生成，手动改动会被覆盖。
 listen: :%d
 
 tls:
@@ -242,19 +249,38 @@ masquerade:
 
 udpIdleTimeout: 60s
 
+# 只用公共 DNS：客户端查不到内网的主机名
+resolver:
+  type: udp
+  udp:
+    addr: 1.1.1.1:53
+    timeout: 4s
+
+# 只用 IPv4 出站：没有 IPv6 旁路
+outbounds:
+  - name: internet
+    type: direct
+    direct:
+      mode: 4
+
 acl:
   rules:
     # 客户端查询自己的流量和到期时间
-    - outbound: direct
+    - outbound: internet
       match: dst.host == "%s" && proto == "tcp" && dst.port == %s
       hijack: 127.0.0.1
-    # 禁止访问本机、家里局域网和 Tailscale 网段
+    # 只许访问互联网：拒绝本机、局域网、Tailscale、组播，以及这条宽带自己的公网 IP
     - outbound: reject
       match: %s
     # 禁止发垃圾邮件
     - outbound: reject
       match: proto == "tcp" && dst.port == 25
-    - outbound: direct
+    # 白名单收尾：目标必须直接写成 IPv4 地址，任何域名都不接受（客户端会先自己解析好）。
+    # 原因：Hysteria 检查规则时解析一次域名，发 UDP 时又解析一次，攻击者可以让两次结果不同，
+    # 第一次给公网地址骗过检查，第二次给内网地址（DNS 重绑定）。
+    - outbound: internet
+      match: cidr("0.0.0.0/0") && dst.host matches "%s"
+    - outbound: reject
 `,
 		c.ListenPort, abs(certPath(dir)), abs(keyPath(dir)),
 		c.AuthListen,
@@ -262,6 +288,7 @@ acl:
 		c.SNI,
 		internalHost, portOf(c.UserAPIListen),
 		strings.Join(cidrs, " || "),
+		ipv4Literal,
 	)
 }
 
@@ -278,11 +305,8 @@ type initOptions struct {
 	Force      bool
 }
 
-// runInit 生成全部初始文件，返回管理员初始密码（只显示这一次）。
+// runInit 生成全部初始文件，返回管理员初始密码（只显示这一次；没有指定地址时为空）。
 func runInit(o initOptions) (adminPassword string, err error) {
-	if o.Host == "" {
-		return "", errors.New("必须用 --host 指定客户端连接的公网地址（IP 或域名）")
-	}
 	if _, err := os.Stat(configPath(o.Dir)); err == nil && !o.Force {
 		return "", fmt.Errorf("%s 已存在；如确实要重新生成，加 --force（会更换证书，所有客户端要重新分发）", configPath(o.Dir))
 	}
@@ -292,11 +316,9 @@ func runInit(o initOptions) (adminPassword string, err error) {
 	if o.ListenPort == 0 {
 		o.ListenPort = o.PublicPort
 	}
-	adminPassword = randomPassword(14)
 	c := &Config{
 		AdminUser:     o.AdminUser,
-		AdminPassHash: hashPassword(adminPassword),
-		AdminListen:   fmt.Sprintf(":%d", o.BasePort),
+		AdminListen:   fmt.Sprintf("127.0.0.1:%d", o.BasePort),
 		AuthListen:    fmt.Sprintf("127.0.0.1:%d", o.BasePort+1),
 		StatsURL:      fmt.Sprintf("http://127.0.0.1:%d", o.BasePort+2),
 		StatsSecret:   randomHex(24),
@@ -307,13 +329,17 @@ func runInit(o initOptions) (adminPassword string, err error) {
 		SNI:           o.SNI,
 		PollSeconds:   10,
 	}
+	if o.Host != "" { // 没给地址就是安装包的首次启动：账号和地址留给网页上的首次设置
+		adminPassword = randomPassword(14)
+		c.AdminPassHash, c.AdminListen = hashPassword(adminPassword), fmt.Sprintf(":%d", o.BasePort)
+	}
 	if err := generateCert(o.Dir, o.SNI); err != nil {
 		return "", fmt.Errorf("生成证书失败: %w", err)
 	}
 	if err := saveConfig(o.Dir, c); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(hyPath(o.Dir), []byte(renderHysteriaConfig(o.Dir, c)), 0o600); err != nil {
+	if _, err := renderFiles(o.Dir, c); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(usersPath(o.Dir)); os.IsNotExist(err) {
@@ -340,7 +366,7 @@ func buildProfile(dir string, c *Config) (*ClientProfile, error) {
 		return nil, err
 	}
 	return &ClientProfile{
-		Name:      "VPN",
+		Name:      productName,
 		Host:      c.PublicHost,
 		Port:      c.PublicPort,
 		SNI:       c.SNI,

@@ -1,15 +1,18 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -17,6 +20,11 @@ import (
 
 //go:embed web/index.html
 var adminHTML []byte
+
+//go:embed web/guide
+var webFiles embed.FS
+
+func webFS() fs.FS { f, _ := fs.Sub(webFiles, "web"); return f }
 
 const (
 	sessionCookie = "vpn_session"
@@ -29,6 +37,10 @@ type Admin struct {
 	cfg   *Config
 	store *Store
 	eng   *Engine
+	net   *NetWatch
+	cfgMu sync.Mutex // 保护「读出配置、修改、保存」这一整段
+
+	reload func() // 让面板用新配置重启自己
 
 	mu         sync.Mutex
 	sessions   map[string]time.Time
@@ -36,7 +48,7 @@ type Admin struct {
 }
 
 func newAdmin(dir string, cfg *Config, store *Store, eng *Engine) *Admin {
-	return &Admin{dir: dir, cfg: cfg, store: store, eng: eng,
+	return &Admin{dir: dir, cfg: cfg, store: store, eng: eng, net: &NetWatch{}, reload: func() {},
 		sessions: map[string]time.Time{}, loginFails: map[string]*failLimiter{}}
 }
 
@@ -47,6 +59,12 @@ func (a *Admin) Handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(adminHTML)
 	})
+	mux.Handle("GET /guide/", http.FileServerFS(webFS()))
+	mux.HandleFunc("GET /api/setup", a.handleSetupInfo)
+	mux.HandleFunc("POST /api/setup", a.handleSetup)
+	mux.HandleFunc("GET /api/settings", a.authed(a.handleSettings))
+	mux.HandleFunc("POST /api/settings", a.authed(a.handleSaveSettings))
+	mux.HandleFunc("POST /api/cloudflare/check", a.handleCloudflareCheck)
 	mux.HandleFunc("POST /api/login", a.handleLogin)
 	mux.HandleFunc("POST /api/logout", a.authed(a.handleLogout))
 	mux.HandleFunc("GET /api/state", a.authed(a.handleState))
@@ -54,7 +72,9 @@ func (a *Admin) Handler() http.Handler {
 	mux.HandleFunc("POST /api/users/{name}", a.authed(a.handleUpdate))
 	mux.HandleFunc("DELETE /api/users/{name}", a.authed(a.handleDelete))
 	mux.HandleFunc("POST /api/users/{name}/kick", a.authed(a.handleKick))
+	mux.HandleFunc("GET /api/users/{name}/sessions", a.authed(a.handleSessions))
 	mux.HandleFunc("POST /api/users/{name}/reset", a.authed(a.handleReset))
+	mux.HandleFunc("GET /api/client/package", a.authed(a.handlePackage))
 	mux.HandleFunc("POST /api/password", a.authed(a.handlePassword))
 	return mux
 }
@@ -139,7 +159,7 @@ func (a *Admin) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	if req.Username != a.cfg.AdminUser || !verifyPassword(a.cfg.AdminPassHash, req.Password) {
+	if a.cfg.needsSetup() || req.Username != a.cfg.AdminUser || !verifyPassword(a.cfg.AdminPassHash, req.Password) {
 		lim.Fail()
 		log.Printf("管理员登录失败 来自 %s", clientIP(r))
 		writeErr(w, http.StatusUnauthorized, "用户名或密码错误")
@@ -174,13 +194,18 @@ func shareLink(c *Config, certHex string, u User) string {
 
 type userView struct {
 	User
-	Online int    `json:"online"`
-	Status string `json:"status"` // ok / disabled / expired / quota
-	Link   string `json:"link"`
+	Online  int       `json:"online"`
+	Devices []Session `json:"devices"`
+	Status  string    `json:"status"` // ok / disabled / expired / quota
+	Link    string    `json:"link"`
 }
 
 func (a *Admin) handleState(w http.ResponseWriter, r *http.Request) {
 	online, hyOK, hyErr := a.eng.Online()
+	if hyErr != "" {
+		hyErr = fmt.Sprintf("VPN 服务没有运行，正在自动重试。常见原因是 UDP %d 端口被别的程序占用，详细记录在 %s",
+			a.cfg.ListenPort, filepath.Join(a.dir, "logs", "hysteria.log"))
+	}
 	_, certHex, _ := certPins(a.dir)
 	now := time.Now()
 	users := []userView{}
@@ -192,17 +217,25 @@ func (a *Admin) handleState(w http.ResponseWriter, r *http.Request) {
 		}
 		total += online[u.Username]
 		users = append(users, userView{User: u, Online: online[u.Username], Status: status,
-			Link: shareLink(a.cfg, certHex, u)})
+			Devices: a.eng.sess.Devices(u.Username), Link: shareLink(a.cfg, certHex, u)})
+	}
+	var client any
+	if rel := loadRelease(a.dir); rel != nil {
+		client = map[string]any{"version": rel.Version, "released": rel.Released, "size": rel.Size}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"server": map[string]any{
+			"name":         productName,
 			"version":      version,
+			"released":     released,
+			"client":       client,
 			"public_host":  a.cfg.PublicHost,
 			"public_port":  a.cfg.PublicPort,
 			"hysteria_ok":  hyOK,
 			"hysteria_err": hyErr,
 			"online_total": total,
 			"admin_user":   a.cfg.AdminUser,
+			"cloudflare":   a.net.Cloudflare(a.cfg),
 		},
 		"users": users,
 	})
@@ -298,6 +331,9 @@ func (a *Admin) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	after, _ := a.store.Get(name)
+	if in.Enabled != nil && *in.Enabled {
+		a.eng.sess.Unblock(name) // 重新启用时，之前「下线」留下的临时限制也一并解除
+	}
 	// 改了密码，或者改完之后账号不可用了：立刻踢下线，不等下一轮巡检。
 	if after.Password != before.Password || after.DenyReason(time.Now()) != "" {
 		if err := a.eng.KickNow(name); err != nil {
@@ -317,6 +353,7 @@ func (a *Admin) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if err := a.eng.KickNow(name); err != nil {
 		log.Printf("踢下线 %s 失败: %v", name, err)
 	}
+	a.eng.sess.Forget(name)
 	log.Printf("删除用户 %s", name)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -327,11 +364,34 @@ func (a *Admin) handleKick(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "用户不存在")
 		return
 	}
-	if err := a.eng.KickNow(name); err != nil {
+	var in struct {
+		ID string `json:"id"` // 只让这一台设备下线；空表示全部
+	}
+	if err := readJSON(r, &in); err != nil && !errors.Is(err, io.EOF) {
+		writeErr(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	n, err := a.eng.TakeOffline(name, in.ID)
+	if err != nil {
 		writeErr(w, http.StatusBadGateway, "Hysteria 没有响应: "+err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	if n == 0 {
+		writeErr(w, http.StatusNotFound, "设备已经不在线了")
+		return
+	}
+	log.Printf("管理员让 %s 的 %d 台设备下线", name, n)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "count": n})
+}
+
+// handleSessions 返回一个用户最近的连接记录。
+func (a *Admin) handleSessions(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if _, ok := a.store.Get(name); !ok {
+		writeErr(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": a.eng.sess.History(name, 50)})
 }
 
 func (a *Admin) handleReset(w http.ResponseWriter, r *http.Request) {
@@ -362,6 +422,8 @@ func (a *Admin) handlePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "新密码至少 8 位")
 		return
 	}
+	a.cfgMu.Lock()
+	defer a.cfgMu.Unlock()
 	a.cfg.AdminPassHash = hashPassword(req.New)
 	if err := saveConfig(a.dir, a.cfg); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())

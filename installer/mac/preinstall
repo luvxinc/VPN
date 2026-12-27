@@ -1,0 +1,5 @@
+#!/bin/bash
+# 升级时先停掉旧版，再换文件
+/bin/launchctl bootout system/com.moneypower.vpn-server 2>/dev/null
+rm -rf "/Library/Application Support/Moneypower VPN Server/bin"
+exit 0

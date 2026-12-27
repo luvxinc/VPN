@@ -23,7 +23,13 @@ import (
 //go:embed web/index.html
 var uiHTML []byte
 
-var version = "dev" // 构建时由 -ldflags 写入
+const productName = "Moneypower VPN"
+
+// 构建时由 -ldflags 写入
+var (
+	version  = "dev"
+	released = "" // 发布日期
+)
 
 // Account 是服务器返回的账号情况。
 type Account struct {
@@ -73,6 +79,12 @@ type App struct {
 	settings    Settings
 	gen         int // 每次连接/断开加一，让上一次连接的监控协程自己退出
 
+	port           int // 本机界面服务的端口
+	uiSeen         bool
+	update         *Update
+	checkingUpdate bool
+	installPause   time.Duration
+
 	connectMu sync.Mutex // 同一时间只处理一个连接/断开请求
 	quit      chan struct{}
 }
@@ -88,7 +100,8 @@ func newApp(profile *Profile, appDir, dataDir string) (*App, error) {
 		profile: profile, appDir: appDir, dataDir: dataDir, runDir: runDir,
 		token: hex.EncodeToString(tok), noTUN: os.Getenv("VPN_NO_TUN") == "1",
 		connectTimeout: 20 * time.Second, probeInterval: 10 * time.Second,
-		state: stIdle, lastUIPoll: time.Now(), quit: make(chan struct{}),
+		installPause: 2500 * time.Millisecond,
+		state:        stIdle, lastUIPoll: time.Now(), quit: make(chan struct{}),
 	}
 	a.loadSettings()
 	return a, nil
@@ -144,6 +157,7 @@ func (a *App) savedPassword() string {
 
 type probeResult struct {
 	Account *Account
+	Latest  string // 服务器上最新的客户端版本
 	Status  int    // HTTP 状态码；0 表示请求没发出去或隧道不通
 	Reason  string // 服务器拒绝时给的原因
 	RTT     time.Duration
@@ -169,6 +183,7 @@ func (a *App) probe(username, password string, probePort int, timeout time.Durat
 	var body struct {
 		OK     bool   `json:"ok"`
 		Reason string `json:"reason"`
+		Client string `json:"client"`
 		Account
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
@@ -179,7 +194,7 @@ func (a *App) probe(username, password string, probePort int, timeout time.Durat
 	res.Reason = body.Reason
 	if resp.StatusCode == http.StatusOK && body.OK {
 		acct := body.Account
-		res.Account = &acct
+		res.Account, res.Latest = &acct, body.Client
 	}
 	return res
 }
@@ -330,6 +345,7 @@ func (a *App) Connect(username, password, mode string, remember bool) error {
 			a.account, a.latencyMS, a.connectedAt = res.Account, int(res.RTT.Milliseconds()), time.Now()
 			a.mu.Unlock()
 			a.saveSettings(username, password, mode, remember)
+			a.noticeVersion(res.Latest)
 			go a.monitor(gen)
 			return nil
 		case res.Status == http.StatusForbidden:
@@ -410,6 +426,9 @@ func (a *App) monitor(gen int) {
 		case res.Account != nil:
 			failures = 0
 			a.state, a.account, a.latencyMS = stConnected, res.Account, int(res.RTT.Milliseconds())
+			a.mu.Unlock()
+			a.noticeVersion(res.Latest)
+			continue
 		case res.Status == http.StatusForbidden || res.Status == http.StatusUnauthorized:
 			a.mu.Unlock()
 			msg := "账号密码已被修改，请重新登录。"
@@ -423,7 +442,7 @@ func (a *App) monitor(gen int) {
 			// 服务器会把连接踢掉，sing-box 重连时认证失败，这种情况再等也连不上。
 			a.mu.Unlock()
 			if looksLikeAuthFailure(a.logTail()) {
-				go a.Disconnect("服务器拒绝了登录：账号可能已被停用、到期或流量用完，也可能是密码改了。请联系管理员。")
+				go a.Disconnect("服务器拒绝了登录：可能是管理员让这台设备下线了，或者账号被停用、到期、流量用完、改了密码。请联系管理员。")
 				return
 			}
 			// 否则当作网络抖动：sing-box 会自己重连，这里只更新显示，并缩短下一次检查的间隔。
@@ -453,7 +472,7 @@ func (a *App) background(ctx context.Context) {
 		case <-t.C:
 			a.touchAlive()
 			a.mu.Lock()
-			idle := a.state == stIdle && time.Since(a.lastUIPoll) > 10*time.Minute
+			idle := a.state == stIdle && (a.update == nil || a.update.Phase != phaseInstall) && time.Since(a.lastUIPoll) > 10*time.Minute
 			a.mu.Unlock()
 			if idle {
 				a.Quit()
@@ -500,6 +519,10 @@ func (a *App) Handler(listenPort int) http.Handler {
 		a.Disconnect("")
 		a.handleState(w, r)
 	}))
+	mux.HandleFunc("POST /api/update", api(func(w http.ResponseWriter, r *http.Request) {
+		a.StartUpdate()
+		a.handleState(w, r)
+	}))
 	mux.HandleFunc("POST /api/quit", api(func(w http.ResponseWriter, r *http.Request) {
 		a.Disconnect("")
 		writeJSON(w, map[string]any{"ok": true})
@@ -530,9 +553,14 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	a.lastUIPoll = time.Now()
+	a.lastUIPoll, a.uiSeen = time.Now(), true
+	var update *Update
+	if a.update != nil {
+		u := *a.update
+		update = &u
+	}
 	out := map[string]any{
-		"name": a.profile.Name, "version": version,
+		"name": productName, "version": version, "released": released, "update": update,
 		"state": a.state, "message": a.message, "username": a.username, "mode": a.mode,
 		"account": a.account, "latency_ms": a.latencyMS,
 		"saved": map[string]any{

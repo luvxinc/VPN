@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 570" width="960" height="570" role="img" aria-labelledby="title desc">
+<title id="title">Cloudflare · 限定域名和权限 · 示意图</title><desc id="desc">在 Edit Zone policy 里指定 example.com。DNS 只勾 Edit，Zone 只勾 Read，其他不勾。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="570" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">Cloudflare · 限定域名和权限</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="470" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<text x="64" y="127" font-size="27" fill="#153b37" font-weight="700" text-anchor="start">Edit Zone policy</text>
+<circle cx="81" cy="181" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="81" y="188" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<rect x="113" y="154" width="187" height="54" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="129" y="189" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">Include</text>
+<path d="M270 178l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<rect x="314" y="154" width="267" height="54" rx="8" fill="#ffffff" stroke="#a6beb7" stroke-width="2"/>
+<text x="330" y="189" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">Specific zone</text>
+<path d="M551 178l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<rect x="595" y="154" width="297" height="54" rx="8" fill="#e5f3ec" stroke="#096557" stroke-width="2"/>
+<text x="611" y="189" font-size="22" fill="#153b37" font-weight="550" text-anchor="start">example.com</text>
+<path d="M862 178l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<rect x="63" y="236" width="830" height="51" rx="7" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<path d="M86 260l6 6 6-6" fill="none" stroke="#506b65" stroke-width="2.6"/>
+<text x="119" y="270" font-size="22" fill="#153b37" font-weight="650" text-anchor="start">DNS &amp; Zones</text>
+<text x="637" y="270" font-size="21" fill="#506b65" font-weight="600" text-anchor="middle">Read</text>
+<text x="810" y="270" font-size="21" fill="#506b65" font-weight="600" text-anchor="middle">Edit</text>
+<rect x="63" y="292" width="830" height="52" rx="7" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="90" cy="318" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="90" y="325" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="121" y="326" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">DNS</text>
+<rect x="625" y="306" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+<rect x="798" y="306" width="24" height="24" rx="5" fill="#096557" stroke="#096557" stroke-width="2"/>
+<path d="M804 318l4 5 9-10" fill="none" stroke="#ffffff" stroke-width="3"/>
+<text x="121" y="383" font-size="22" fill="#153b37" font-weight="500" text-anchor="start">DNS Settings</text>
+<rect x="625" y="363" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+<rect x="798" y="363" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+<rect x="63" y="406" width="830" height="52" rx="7" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="90" cy="432" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="90" y="439" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="121" y="440" font-size="22" fill="#153b37" font-weight="600" text-anchor="start">Zone</text>
+<rect x="625" y="420" width="24" height="24" rx="5" fill="#096557" stroke="#096557" stroke-width="2"/>
+<path d="M631 432l4 5 9-10" fill="none" stroke="#ffffff" stroke-width="3"/>
+<rect x="798" y="420" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+<text x="121" y="497" font-size="22" fill="#153b37" font-weight="500" text-anchor="start">Zone Settings</text>
+<rect x="625" y="477" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+<rect x="798" y="477" width="24" height="24" rx="5" fill="#ffffff" stroke="#97b1aa" stroke-width="2"/>
+</g></svg>

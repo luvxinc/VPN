@@ -16,7 +16,7 @@ import (
 
 const (
 	coreBinaryName = "sing-box.exe"
-	tunName        = "VPN"
+	tunName        = "MoneypowerVPN"
 )
 
 var (
@@ -75,7 +75,7 @@ func openUI(url string) {
 	}
 	for _, browser := range candidates {
 		if _, err := os.Stat(browser); err == nil {
-			if exec.Command(browser, "--app="+url, "--window-size=420,660").Start() == nil {
+			if exec.Command(browser, "--app="+url, "--window-size=440,720").Start() == nil {
 				return
 			}
 		}
@@ -85,7 +85,7 @@ func openUI(url string) {
 
 func fatalBox(msg string) {
 	text, _ := syscall.UTF16PtrFromString(msg)
-	title, _ := syscall.UTF16PtrFromString("VPN")
+	title, _ := syscall.UTF16PtrFromString(productName)
 	procMessageBoxW.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x10 /* MB_ICONERROR */)
 }
 

@@ -1,12 +1,14 @@
-// VPN 是 Windows 上的登录器。
+// Moneypower VPN 的 Windows 客户端。
 //
-// 它自己不处理任何网络流量：流量由官方的 sing-box 通过系统虚拟网卡转发到家里的
+// 它自己不处理任何网络流量：流量由官方的 sing-box 通过系统虚拟网卡转发到自己的
 // Hysteria 2 服务器。这个程序只负责三件事：显示登录界面、按用户名密码生成 sing-box
 // 配置、启动和停止 sing-box。
 //
 // 同一个 exe 有两种运行方式：
 //   - 直接运行：普通权限，显示界面
 //   - --core：管理员权限，守着 sing-box（创建虚拟网卡需要管理员）
+//
+// 更新完成后，旧进程会用 --resume 端口 口令 启动新版本，接管原来的窗口。
 package main
 
 import (
@@ -17,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -28,7 +31,12 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	if err := uiMain(); err != nil {
+	var resume instanceInfo
+	if len(os.Args) == 4 && os.Args[1] == "--resume" {
+		resume.Port, _ = strconv.Atoi(os.Args[2])
+		resume.Token = os.Args[3]
+	}
+	if err := uiMain(resume); err != nil {
 		fatalBox(err.Error())
 		os.Exit(1)
 	}
@@ -47,7 +55,7 @@ func resolveDirs() (appDir, dataDir string, err error) {
 		if err != nil {
 			return "", "", err
 		}
-		dataDir = filepath.Join(base, "VPN")
+		dataDir = filepath.Join(base, "MoneypowerVPN")
 	}
 	return appDir, dataDir, os.MkdirAll(dataDir, 0o755)
 }
@@ -77,12 +85,26 @@ func showExisting(dataDir string) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-func uiMain() error {
+// listenLocal 监听本机端口。更新后重启时要接着用原来的端口，等旧进程退出让出来。
+func listenLocal(port int) (net.Listener, error) {
+	if port > 0 {
+		for i := 0; i < 75; i++ {
+			if ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+				return ln, nil
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	return net.Listen("tcp", "127.0.0.1:0")
+}
+
+func uiMain(resume instanceInfo) error {
 	appDir, dataDir, err := resolveDirs()
 	if err != nil {
 		return fmt.Errorf("无法确定程序目录：%w", err)
 	}
-	if showExisting(dataDir) {
+	resuming := resume.Port > 0 && resume.Token != ""
+	if !resuming && showExisting(dataDir) {
 		return nil
 	}
 	profile, err := loadProfile(appDir)
@@ -97,11 +119,16 @@ func uiMain() error {
 		return err
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if resuming {
+		app.token = resume.Token
+	}
+	ln, err := listenLocal(resume.Port)
 	if err != nil {
 		return fmt.Errorf("无法启动本机界面服务：%w", err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
+	app.port = port
+	go cleanupUpdate(appDir)
 	instPath := filepath.Join(dataDir, "instance.json")
 	inst, _ := json.Marshal(instanceInfo{Port: port, Token: app.token})
 	os.WriteFile(instPath, inst, 0o600)
@@ -114,9 +141,20 @@ func uiMain() error {
 	defer cancel()
 	go app.background(ctx)
 
-	if os.Getenv("VPN_NO_UI") == "1" {
+	switch {
+	case os.Getenv("VPN_NO_UI") == "1":
 		fmt.Println(app.uiURL(port)) // 测试用：把地址打印出来，不开窗口
-	} else {
+	case resuming && port == resume.Port:
+		// 原来的窗口会自己接上；如果用户已经把它关了，就开一个新的。
+		time.AfterFunc(resumeWait, func() {
+			app.mu.Lock()
+			seen := app.uiSeen
+			app.mu.Unlock()
+			if !seen {
+				openUI(app.uiURL(port))
+			}
+		})
+	default:
 		openUI(app.uiURL(port))
 	}
 

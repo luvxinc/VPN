@@ -10,8 +10,10 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -65,6 +67,14 @@ func (f *fakeHy) client() *hyClient { return newHyClient(f.srv.URL, f.secret) }
 
 func newTestStore(t *testing.T) *Store {
 	s, err := openStore(filepath.Join(t.TempDir(), "users.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func newTestSessions(t *testing.T) *Sessions {
+	s, err := openSessions(filepath.Join(t.TempDir(), "sessions.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +212,7 @@ func TestPollAccountsTrafficAndKicks(t *testing.T) {
 	mustCreate(t, s, User{Username: "good", Enabled: true})
 	mustCreate(t, s, User{Username: "off", Enabled: false})
 	mustCreate(t, s, User{Username: "capped", Enabled: true, QuotaBytes: 1000})
-	e := newEngine(s, hy.client())
+	e := newEngine(t.TempDir(), s, newTestSessions(t), hy.client())
 
 	hy.traffic = map[string]hyTraffic{"good": {Tx: 100, Rx: 900}, "capped": {Tx: 400, Rx: 700}}
 	hy.online = map[string]int{"good": 2, "off": 1, "capped": 1, "deleted": 1}
@@ -234,8 +244,13 @@ func TestPollAccountsTrafficAndKicks(t *testing.T) {
 func TestPollSurvivesHysteriaDown(t *testing.T) {
 	s := newTestStore(t)
 	mustCreate(t, s, User{Username: "good", Enabled: true})
-	e := newEngine(s, newHyClient("http://127.0.0.1:1", "x"))
+	e := newEngine(t.TempDir(), s, newTestSessions(t), newHyClient("http://127.0.0.1:1", "x"))
 	e.Poll() // 不能崩
+	if _, ok, errText := e.Online(); ok || errText != "" {
+		t.Error("刚启动时连不上，应该算「正在启动」，不报错")
+	}
+	e.started = time.Now().Add(-startupGrace - time.Second)
+	e.Poll()
 	if _, ok, errText := e.Online(); ok || errText == "" {
 		t.Error("Hysteria 不通时应该报告不健康")
 	}
@@ -243,7 +258,13 @@ func TestPollSurvivesHysteriaDown(t *testing.T) {
 
 func postAuth(t *testing.T, e *Engine, auth string) bool {
 	t.Helper()
-	body, _ := json.Marshal(map[string]any{"addr": "1.2.3.4:5", "auth": auth, "tx": 0})
+	return postAuthFrom(t, e, "1.2.3.4:5", auth) != ""
+}
+
+// postAuthFrom 返回认证通过后发给 Hysteria 的连接 ID，被拒绝时返回空。
+func postAuthFrom(t *testing.T, e *Engine, addr, auth string) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"addr": addr, "auth": auth, "tx": 0})
 	rec := httptest.NewRecorder()
 	e.handleAuth(rec, httptest.NewRequest("POST", "/auth", bytes.NewReader(body)))
 	if rec.Code != 200 {
@@ -257,7 +278,130 @@ func postAuth(t *testing.T, e *Engine, auth string) bool {
 	if out.OK && out.ID == "" {
 		t.Fatal("认证通过时必须返回用户 ID")
 	}
-	return out.OK
+	if !out.OK {
+		return ""
+	}
+	return out.ID
+}
+
+func TestSessionsPerDevice(t *testing.T) {
+	hy := newFakeHy(t)
+	s := newTestStore(t)
+	mustCreate(t, s, User{Username: "tom", Enabled: true, MaxDevices: 2})
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	sess, _ := openSessions(path)
+	e := newEngine(t.TempDir(), s, sess, hy.client())
+
+	pc := postAuthFrom(t, e, "1.1.1.1:100", "tom:pass1234")
+	nb := postAuthFrom(t, e, "2.2.2.2:200", "tom:pass1234")
+	if pc == "" || nb == "" || pc == nb || userOf(pc) != "tom" {
+		t.Fatalf("每个连接应该有自己的 ID: %q %q", pc, nb)
+	}
+	if n := len(sess.Devices("tom")); n != 0 {
+		t.Errorf("Hysteria 还没确认在线时不应该显示: %d", n)
+	}
+	hy.online = map[string]int{pc: 1, nb: 1}
+	hy.traffic = map[string]hyTraffic{pc: {Tx: 10, Rx: 100}, nb: {Tx: 1, Rx: 2}}
+	e.Poll()
+	devs := sess.Devices("tom")
+	if len(devs) != 2 || devs[0].ID != pc || devs[0].IP != "1.1.1.1" || devs[0].Up != 10 || devs[0].Down != 100 || devs[0].Start.IsZero() {
+		t.Fatalf("设备列表不对: %+v", devs)
+	}
+	if online, _, _ := e.Online(); online["tom"] != 2 {
+		t.Errorf("在线数应该按用户合并: %v", online)
+	}
+	if u, _ := s.Get("tom"); u.Used() != 113 {
+		t.Errorf("用户总流量应该是两台之和: %d", u.Used())
+	}
+	if postAuthFrom(t, e, "3.3.3.3:300", "tom:pass1234") != "" {
+		t.Error("两台设备已达上限，第三台应该被拒绝")
+	}
+
+	// 面板重启：在线设备的 IP、开始时间和流量都还在
+	sess, err := openSessions(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e = newEngine(t.TempDir(), s, sess, hy.client())
+	e.Poll()
+	if again := sess.Devices("tom"); len(again) != 2 || !again[0].Start.Equal(devs[0].Start) || again[0].Down != 100 {
+		t.Errorf("重启后设备信息丢了: %+v", again)
+	}
+
+	// 只让一台下线：另一台不受影响，被下线的那台暂时不能重连
+	if n, err := e.TakeOffline("tom", pc); n != 1 || err != nil {
+		t.Fatalf("下线失败: %d %v", n, err)
+	}
+	if len(hy.kicked) != 1 || hy.kicked[0] != pc || hy.online[nb] != 1 {
+		t.Errorf("应该只踢 %s: %v", pc, hy.kicked)
+	}
+	if !sess.Devices("tom")[0].Kicking {
+		t.Error("下线生效前应该标记为正在下线")
+	}
+	if postAuthFrom(t, e, "1.1.1.1:999", "tom:pass1234") != "" {
+		t.Error("刚被下线的设备不应该马上连回来")
+	}
+	if sess.Blocked("tom", "1.1.1.1:999", time.Now().Add(kickBlock+time.Second)) {
+		t.Error("限制到期后应该可以重连")
+	}
+	if sess.Blocked("other", "1.1.1.1:999", time.Now()) || sess.Blocked("tom", "2.2.2.2:1", time.Now()) {
+		t.Error("不应该影响别的用户或别的设备")
+	}
+
+	// 断开后进历史，断开前最后一点流量也补得上
+	hy.traffic = map[string]hyTraffic{}
+	e.Poll()
+	hy.traffic = map[string]hyTraffic{pc: {Rx: 5}}
+	e.Poll()
+	h := sess.History("tom", 10)
+	if len(h) != 1 || h[0].ID != pc || h[0].End.IsZero() || h[0].Down != 105 {
+		t.Errorf("连接历史不对: %+v", h)
+	}
+	if u, _ := s.Get("tom"); u.Used() != 118 {
+		t.Errorf("迟到的流量也要算进总量: %d", u.Used())
+	}
+	if len(sess.Devices("tom")) != 1 {
+		t.Error("剩下的那台应该还在线")
+	}
+
+	// 下线全部
+	hy.kicked = nil
+	if n, _ := e.TakeOffline("tom", ""); n != 1 || len(hy.kicked) != 1 || hy.kicked[0] != nb {
+		t.Errorf("应该踢掉剩下的那台: %v", hy.kicked)
+	}
+	// 不在线时不能去踢：Hysteria 会记着，误伤下一次登录
+	hy.kicked = nil
+	if err := e.KickNow("tom"); err != nil || len(hy.kicked) != 0 {
+		t.Errorf("没有设备在线时不应该调用踢人: %v %v", hy.kicked, err)
+	}
+}
+
+func TestSessionsCleanup(t *testing.T) {
+	sess := newTestSessions(t)
+	now := time.Now()
+	// 认证通过但从没真正连上：过一会儿清掉，不进历史
+	sess.Begin("ghost", "1.1.1.1:1", now)
+	sess.Observe(nil, nil, now.Add(time.Second))
+	if len(sess.active) != 1 {
+		t.Error("刚认证的连接不应该马上清掉")
+	}
+	sess.Observe(nil, nil, now.Add(sessionPending+time.Second))
+	if len(sess.active) != 0 || len(sess.History("ghost", 10)) != 0 {
+		t.Error("没连上的认证不应该留下记录")
+	}
+	// 历史有上限，超出时丢最旧的
+	for i := 0; i < historyMax+20; i++ {
+		id := sess.Begin("tom", "1.1.1.1:1", now)
+		sess.Observe(nil, map[string]int{id: 1}, now)
+		sess.Observe(nil, nil, now)
+	}
+	if n := len(sess.History("tom", 9999)); n != historyMax {
+		t.Errorf("历史应该封顶在 %d，实际 %d", historyMax, n)
+	}
+	sess.Forget("tom")
+	if len(sess.History("tom", 10)) != 0 {
+		t.Error("删除用户后不应该留下历史")
+	}
 }
 
 func TestHandleAuth(t *testing.T) {
@@ -266,7 +410,7 @@ func TestHandleAuth(t *testing.T) {
 	mustCreate(t, s, User{Username: "tom", Password: "a:b:c:d", Enabled: true})
 	mustCreate(t, s, User{Username: "off", Enabled: false})
 	mustCreate(t, s, User{Username: "one", Enabled: true, MaxDevices: 1})
-	e := newEngine(s, hy.client())
+	e := newEngine(t.TempDir(), s, newTestSessions(t), hy.client())
 
 	if !postAuth(t, e, "tom:a:b:c:d") {
 		t.Error("正确的用户名密码应该通过（密码里带冒号）")
@@ -291,7 +435,7 @@ func TestHandleMe(t *testing.T) {
 	mustCreate(t, s, User{Username: "tom", Enabled: true, QuotaBytes: 5000, ExpiresAt: "2099-01-01"})
 	mustCreate(t, s, User{Username: "off", Enabled: false})
 	s.AddTraffic("tom", 100, 200, time.Now())
-	e := newEngine(s, hy.client())
+	e := newEngine(t.TempDir(), s, newTestSessions(t), hy.client())
 
 	get := func(user, pass string) (int, map[string]any) {
 		req := httptest.NewRequest("GET", "/api/me", nil)
@@ -332,6 +476,7 @@ type adminEnv struct {
 	t      *testing.T
 	hy     *fakeHy
 	store  *Store
+	eng    *Engine
 	srv    *httptest.Server
 	cookie *http.Cookie
 }
@@ -345,8 +490,8 @@ func newAdminEnv(t *testing.T) *adminEnv {
 	cfg, _ := loadConfig(dir)
 	hy := newFakeHy(t)
 	store, _ := openStore(usersPath(dir))
-	eng := newEngine(store, hy.client())
-	env := &adminEnv{t: t, hy: hy, store: store}
+	eng := newEngine(dir, store, newTestSessions(t), hy.client())
+	env := &adminEnv{t: t, hy: hy, store: store, eng: eng}
 	env.srv = httptest.NewServer(newAdmin(dir, cfg, store, eng).Handler())
 	t.Cleanup(env.srv.Close)
 
@@ -473,6 +618,7 @@ func TestAdminUserLifecycle(t *testing.T) {
 
 	// 停用：立刻踢下线，状态变为 disabled
 	env.hy.kicked = nil
+	env.hy.online["tom#1"] = 1
 	env.call("POST", "/api/users/tom", map[string]any{"enabled": false})
 	if len(env.hy.kicked) != 1 {
 		t.Errorf("停用后应该踢下线: %v", env.hy.kicked)
@@ -480,6 +626,19 @@ func TestAdminUserLifecycle(t *testing.T) {
 	_, state = env.call("GET", "/api/state", nil)
 	if st := state["users"].([]any)[0].(map[string]any)["status"]; st != "disabled" {
 		t.Errorf("停用后状态应为 disabled，实际 %v", st)
+	}
+
+	// 让一台设备下线；连接记录接口
+	env.hy.kicked = nil
+	env.hy.online = map[string]int{"tom#1": 1, "tom#2": 1, "tommy#3": 1}
+	if code, out := env.call("POST", "/api/users/tom/kick", map[string]any{"id": "tom#2"}); code != 200 || strings.Join(env.hy.kicked, ",") != "tom#2" {
+		t.Errorf("应该只让 tom#2 下线: %d %v %v", code, out, env.hy.kicked)
+	}
+	if code, _ := env.call("POST", "/api/users/tom/kick", map[string]any{"id": "tommy#3"}); code != 404 || env.hy.online["tommy#3"] != 1 {
+		t.Errorf("不能借 tom 踢掉别的用户的设备: %d", code)
+	}
+	if code, out := env.call("GET", "/api/users/tom/sessions", nil); code != 200 || out["sessions"] == nil {
+		t.Errorf("连接记录接口不对: %d %v", code, out)
 	}
 
 	// 清零流量
@@ -498,6 +657,7 @@ func TestAdminUserLifecycle(t *testing.T) {
 
 	// 删除：踢下线并消失
 	env.hy.kicked = nil
+	env.hy.online = map[string]int{"tom#4": 1}
 	if code, _ := env.call("DELETE", "/api/users/tom", nil); code != 200 {
 		t.Fatal("删除失败")
 	}
@@ -566,7 +726,7 @@ func TestInitGeneratesUsableFiles(t *testing.T) {
 	for _, want := range []string{
 		"listen: :36712", "url: http://127.0.0.1:28081/auth", "listen: 127.0.0.1:28082",
 		"secret: " + cfg.StatsSecret, `dst.host == "vpn.internal" && proto == "tcp" && dst.port == 28083`,
-		`cidr("192.168.0.0/16")`, `cidr("100.64.0.0/10")`, `cidr("127.0.0.0/8")`, `cidr("fc00::/7")`,
+		`cidr("192.168.0.0/16")`, `cidr("100.64.0.0/10")`, `cidr("127.0.0.0/8")`, `cidr("8000::/1")`, "dst.host matches",
 	} {
 		if !strings.Contains(hy, want) {
 			t.Errorf("hysteria.yaml 缺少 %q", want)
@@ -586,4 +746,102 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestClientRelease(t *testing.T) {
+	env := newAdminEnv(t)
+	mustCreate(t, env.store, User{Username: "tom", Enabled: true})
+	dir := env.eng.dir
+	get := func(h http.HandlerFunc, path, user, pass string) *httptest.ResponseRecorder {
+		rec, req := httptest.NewRecorder(), httptest.NewRequest("GET", path, nil)
+		req.SetBasicAuth(user, pass)
+		h(rec, req)
+		return rec
+	}
+
+	// 还没发布过客户端
+	if _, st := env.call("GET", "/api/state", nil); st["server"].(map[string]any)["client"] != nil {
+		t.Error("没发布过时 client 应为 null")
+	}
+	if code, _ := env.call("GET", "/api/client/package", nil); code != 404 {
+		t.Errorf("没发布过时下载应该 404，实际 %d", code)
+	}
+
+	os.MkdirAll(filepath.Join(releaseDir(dir), "files", "rules"), 0o755)
+	write := func(name, s string) { os.WriteFile(filepath.Join(releaseDir(dir), name), []byte(s), 0o644) }
+	write("latest.json", `{"version":"9.1.0","released":"2027-01-05","notes":["n"],"exe":"a.exe","package":"P.zip","size":3,
+		"files":[{"path":"rules/x.srs","sha256":"00","size":2}]}`)
+	write("files/rules/x.srs.gz", "gz")
+	write("files/secret.gz", "no")
+	write("P.zip", "zip")
+
+	if rec := get(env.eng.handleMe, "/api/me", "tom", "pass1234"); !strings.Contains(rec.Body.String(), `"client":"9.1.0"`) {
+		t.Errorf("账号接口应该带上最新客户端版本: %s", rec.Body)
+	}
+	if rec := get(env.eng.handleManifest, "/api/client/manifest", "tom", "pass1234"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "a.exe") {
+		t.Errorf("清单不对: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get(env.eng.handleClientFile, "/api/client/file?path=rules/x.srs", "tom", "pass1234"); rec.Code != 200 || rec.Body.String() != "gz" {
+		t.Errorf("文件下载不对: %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range []string{"secret", "../../users.json", ""} {
+		if rec := get(env.eng.handleClientFile, "/api/client/file?path="+p, "tom", "pass1234"); rec.Code != 404 {
+			t.Errorf("清单以外的路径 %q 应该 404，实际 %d", p, rec.Code)
+		}
+	}
+	for _, h := range []http.HandlerFunc{env.eng.handleManifest, env.eng.handleClientFile} {
+		if rec := get(h, "/x?path=rules/x.srs", "tom", "wrong"); rec.Code != 401 {
+			t.Errorf("密码不对应该 401，实际 %d", rec.Code)
+		}
+	}
+
+	res := env.raw("GET", "/api/client/package", nil, false)
+	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Disposition"), "P.zip") {
+		t.Errorf("管理员下载压缩包不对: %d", res.StatusCode)
+	}
+	env.cookie = nil
+	if res := env.raw("GET", "/api/client/package", nil, false); res.StatusCode != 401 {
+		t.Errorf("未登录下载应该 401，实际 %d", res.StatusCode)
+	}
+}
+
+func TestGuardFiles(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := runInit(initOptions{Dir: dir, Host: "vpn.example.com", PublicPort: 443, SNI: "www.bing.com", AdminUser: "admin", BasePort: 28080}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := loadConfig(dir)
+	if changed, err := renderFiles(dir, cfg); changed || err != nil {
+		t.Errorf("没有变化时不应该要求重启: %v %v", changed, err)
+	}
+	a, ok := parseOwnIP("fl=1\nip=198.51.100.7\nts=1")
+	b, ok2 := parseOwnIP("198.51.100.8\n")
+	if _, bad := parseOwnIP("<html>error</html>"); !ok || !ok2 || bad {
+		t.Fatal("公网 IP 解析不对")
+	}
+	if ch, _ := addOwnIPs(dir, []netip.Addr{a}); !ch {
+		t.Error("新的公网 IP 应该算变化")
+	}
+	if ch, _ := addOwnIPs(dir, []netip.Addr{a}); ch {
+		t.Error("同一个公网 IP 不应该重复算变化")
+	}
+	addOwnIPs(dir, []netip.Addr{b})
+	if changed, _ := renderFiles(dir, cfg); !changed {
+		t.Error("公网 IP 变了，配置应该更新")
+	}
+	y := string(mustRead(t, hyPath(dir)))
+	if !strings.Contains(y, `cidr("198.51.100.7/32")`) || !strings.Contains(y, `cidr("198.51.100.8/32")`) {
+		t.Errorf("公网 IP 没有写进拒绝规则:\n%s", y)
+	}
+	re := regexp.MustCompile(ipv4Literal)
+	for _, x := range []string{"8.8.8.8", "255.255.255.255", "1.0.0.10"} {
+		if !re.MatchString(x) {
+			t.Errorf("%s 应该匹配", x)
+		}
+	}
+	for _, x := range []string{"012.0.0.1", "127.1", "0x7f.0.0.1", "256.1.1.1", "a.com", "8.8.8.8.nip.io", "1.2.3.4\n", "::1", ""} {
+		if re.MatchString(x) {
+			t.Errorf("%q 不应该匹配", x)
+		}
+	}
 }

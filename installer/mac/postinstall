@@ -1,0 +1,48 @@
+#!/bin/bash
+set -e
+D="/Library/Application Support/Moneypower VPN Server"
+L=com.moneypower.vpn-server
+PLIST="/Library/LaunchDaemons/$L.plist"
+
+# 把图标放进「应用程序」
+APP="/Applications/Moneypower VPN Server.app"
+/usr/bin/find "$D" -name '._*' -delete
+rm -rf "$APP"; mv "$D/Moneypower VPN Server.app" "$APP"
+
+# 服务不用 root 身份运行。升级时沿用原来的身份，首次安装用当前登录的人。
+CONSOLE=$(/usr/bin/stat -f %Su /dev/console)
+if [ -d "$D/data" ]; then U=$(/usr/bin/stat -f %Su "$D/data"); else U=$CONSOLE; fi
+if [ -z "$U" ] || [ "$U" = root ] || ! /usr/bin/id "$U" >/dev/null 2>&1; then U=nobody; fi
+mkdir -p "$D/data/logs"
+/usr/sbin/chown -R "$U" "$D/data"
+chmod 700 "$D/data"
+
+cat > "$PLIST" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$L</string>
+  <key>UserName</key><string>$U</string>
+  <key>ProgramArguments</key><array>
+    <string>$D/bin/vpn-server</string><string>run</string><string>--dir</string><string>$D/data</string>
+  </array>
+  <key>WorkingDirectory</key><string>$D/data</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>StandardOutPath</key><string>$D/data/logs/panel.log</string>
+  <key>StandardErrorPath</key><string>$D/data/logs/panel.log</string>
+</dict></plist>
+P
+/usr/sbin/chown root:wheel "$PLIST"; chmod 644 "$PLIST"
+for _ in $(seq 30); do /bin/launchctl print "system/$L" >/dev/null 2>&1 || break; sleep 0.5; done
+/bin/launchctl bootstrap system "$PLIST"
+
+for _ in $(seq 30); do
+  if /usr/bin/curl -s -o /dev/null -m 1 http://127.0.0.1:28080/; then break; fi
+  sleep 0.5
+done
+if [ -n "$CONSOLE" ] && [ "$CONSOLE" != root ]; then
+  /bin/launchctl asuser "$(/usr/bin/id -u "$CONSOLE")" /usr/bin/sudo -u "$CONSOLE" /usr/bin/open http://127.0.0.1:28080/ || true
+fi
+exit 0

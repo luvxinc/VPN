@@ -1,342 +1,1685 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VPN 管理</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理面板 · Moneypower VPN</title>
 <style>
-  :root {
-    --bg: #f4f5f7; --card: #fff; --line: #e3e5ea; --text: #1c2030; --muted: #6b7285;
-    --accent: #2456d6; --accent-ink: #fff; --ok: #1a8a4c; --warn: #b26a00; --bad: #c0352b;
-    --radius: 10px;
+:root {
+    color-scheme: light dark;
+    --paper:#f8f9f5; --surface:#fff; --ink:#132f2e; --muted:#526762; --line:#d6dfda; --edge:#a7b8b0;
+    --accent:#086557; --cta:#07594e; --cta-hover:#034b42; --on-cta:#fff; --soft:#e6f2eb;
+    --danger:#ac3328; --caution:#864106; --warm:#fff0dd; --focus:#117e72;
+    --sky:#e0f0ec; --haze:#fff2d8; --sun:#f98250; --cloud:#fff9e8; --far:#d6d6b9;
+    --snow:#fff6df; --mount:#87ada2; --ridge:#56877f; --middle:#66998a; --hill:#397d70;
+    --foam:#f9e3b8; --lake:#58ad9e; --wood:#185e54; --near:#093e39;
+    --ease:cubic-bezier(.2,.72,.24,1);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #14161c; --card: #1d2029; --line: #2e3240; --text: #e8eaf0; --muted: #9299ab;
-            --accent: #6f95ff; --accent-ink: #0d1020; --ok: #4fc487; --warn: #e0a544; --bad: #f0796f; }
+    :root {
+      --paper:#102120; --surface:#172d2b; --ink:#edf4ed; --muted:#abc0b9; --line:#304744; --edge:#526e66;
+      --accent:#8ee5c7; --cta:#8fe1c1; --cta-hover:#b1f6d8; --on-cta:#07332e; --soft:#1b3b35;
+      --danger:#ff9c8b; --caution:#ffc282; --warm:#3e3022; --focus:#82e8cb;
+      --sky:#102928; --haze:#294541; --sun:#ff9867; --cloud:#425955; --far:#476761;
+      --snow:#b9cec0; --mount:#577971; --ridge:#355b57; --middle:#2b5451; --hill:#1e4644;
+      --foam:#c3ad85; --lake:#2e736c; --wood:#113b39; --near:#071e20;
+    }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
-  button, input, select { font: inherit; color: inherit; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 60px; }
-  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-  header h1 { font-size: 20px; margin: 0; font-weight: 650; }
-  .spacer { flex: 1; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-          background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
-  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  .btn:hover { border-color: var(--accent); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  .btn.danger { color: var(--bad); }
-  .btn.small { padding: 3px 9px; font-size: 13px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  .name { font-weight: 600; } .sub { color: var(--muted); font-size: 13px; }
-  .tag { font-size: 12.5px; font-weight: 600; }
-  .tag.ok { color: var(--ok); } .tag.warn { color: var(--warn); } .tag.bad { color: var(--bad); } .tag.off { color: var(--muted); }
-  .bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; max-width: 160px; }
-  .bar > i { display: block; height: 100%; background: var(--accent); }
-  .bar.full > i { background: var(--bad); }
-  .ops { display: flex; flex-wrap: wrap; gap: 6px; }
-  .empty { padding: 40px; text-align: center; color: var(--muted); }
-  .scroll { overflow-x: auto; }
-  .login { max-width: 340px; margin: 12vh auto 0; padding: 26px; }
-  .login h1 { font-size: 19px; margin: 0 0 18px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  input[type=text], input[type=password], input[type=number], input[type=date] {
-    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .row { display: flex; gap: 10px; } .row > * { flex: 1; min-width: 0; }
-  .err { color: var(--bad); font-size: 13.5px; min-height: 20px; margin-top: 10px; }
-  .hint { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
-  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--card); color: var(--text);
-           width: min(460px, calc(100vw - 32px)); }
-  dialog::backdrop { background: rgba(10, 12, 20, .45); }
-  dialog form, dialog .body { padding: 22px; }
-  dialog h2 { font-size: 17px; margin: 0 0 6px; }
-  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-  .kv { display: grid; grid-template-columns: 76px 1fr auto; gap: 8px 10px; align-items: center; margin-top: 14px; }
-  .kv code, .link { font: 13.5px ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line);
-            border-radius: 6px; padding: 5px 8px; word-break: break-all; }
-  .link { display: block; margin-top: 8px; max-height: 96px; overflow: auto; }
-  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--text); color: var(--bg);
-           padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: .95; }
-  [hidden] { display: none !important; }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:var(--paper); font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif; font-variant-numeric:tabular-nums; }
+  [hidden] { display:none!important }
+  h1,h2,p,fieldset,legend,dl,dd { margin:0; padding:0; border:0 }
+  button,input,a { font:inherit; color:inherit; -webkit-tap-highlight-color:transparent }
+  a { text-decoration:none }
+  button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex-shrink:0; padding:0 12px; min-height:38px; cursor:pointer; border:1px solid var(--edge); background:var(--surface); border-radius:7px; font-weight:550; white-space:nowrap }
+  button:disabled,[aria-disabled=true] { cursor:default; opacity:.65 }
+  .plain { padding:0 5px; background:none; border-color:transparent; min-height:32px }
+  .primary { color:var(--on-cta); background:var(--cta); border-color:transparent; font-weight:650 }
+  @media (hover:hover) {
+    button:enabled:hover,.btn:hover { background:var(--soft); border-color:var(--accent); color:var(--accent) }
+    .plain:enabled:hover { border-color:transparent }
+    .primary:enabled:hover { background:var(--cta-hover); color:var(--on-cta); border-color:transparent }
+  }
+  input:not([type=checkbox],[type=radio]) { width:100%; min-width:0; padding:9px 12px; height:44px; border:1px solid var(--edge); border-radius:7px; background:var(--surface); font-size:15px }
+  input::placeholder { color:var(--muted); opacity:1 }
+  input:disabled { color:var(--muted) }
+  input { accent-color:var(--accent) }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+  input:focus-visible { outline-offset:1px }
+  [tabindex="-1"]:focus-visible { outline:none } /* 只由程序聚焦，供读屏软件定位，不需要焦点框 */
+  .icon { display:inline-block; flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+  .brand { display:flex; align-items:center; gap:10px; font-size:18px; line-height:1.2; font-weight:710; letter-spacing:-.55px; white-space:nowrap }
+  .brand svg { width:34px; height:34px; flex:none }
+  .scene { display:block; pointer-events:none; position:absolute; bottom:0; right:0; width:100%; height:100% }
+  .muted,small { color:var(--muted) }
+  small { font-size:12px }
+  .error { font-size:13px; line-height:1.6; color:var(--danger); overflow-wrap:anywhere }
+  .error:not(:empty) { margin-top:10px }
+  .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0 }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; flex-shrink:0 }
+  @media (prefers-color-scheme:dark) { .brand svg { outline:1px solid #7dcab650; border-radius:24% } }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }
+  html.hidden *,html.hidden *::before,html.hidden *::after { animation:none!important; transition:none!important }
+  body { min-height:100dvh }
+  .wrap { width:min(1192px,92%); margin-inline:auto }
+  header,.bar,.account,.service,.tools,.actions,.flex,.identity,.filters,.ops,.device,.summary,.name { display:flex; align-items:center }
+  html { scroll-padding-top:80px }
+  header { position:sticky; top:0; z-index:2; background:var(--surface); border-bottom:1px solid var(--line) }
+  .bar { min-height:68px; gap:20px; justify-content:space-between }
+  .identity { gap:16px }
+  .identity > span { padding-left:16px; border-left:1px solid var(--line); color:var(--muted); font-size:13px }
+  .account { gap:12px; font-size:13px }
+  .account .plain { color:var(--muted) }
+  .account .icon { width:16px; height:16px }
+  #admin { gap:7px; font-weight:600; max-width:170px; overflow-wrap:anywhere }
+  #logout { border-left:1px solid var(--line); border-radius:0; padding-left:15px }
+  .panorama { position:relative; isolation:isolate; background:var(--sky); overflow:hidden }
+  .panorama .scene { width:950px; height:228px; mask-image:linear-gradient(90deg,transparent 2%,#0004 28%,#000 59%); z-index:-1 }
+  .overview { min-height:210px; padding:34px 0; display:flex; flex-direction:column; justify-content:center; gap:20px }
+  .service { gap:12px; flex-wrap:wrap; font-size:14px; line-height:1.4 }
+  #health { gap:8px; color:var(--accent); font-weight:600 }
+  #health .dot { box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%,transparent); margin-left:4px }
+  #address { padding-left:13px; border-left:1px solid var(--edge); overflow-wrap:anywhere }
+  #serviceErr { max-width:460px; margin:0 }
+  .summary { gap:34px }
+  .summary > div { display:flex; flex-direction:column; gap:3px }
+  .summary > div + div { border-left:1px solid var(--edge); padding-left:34px }
+  .summary dt { font-size:14px; font-weight:550 }
+  .summary dd { line-height:1.1; font-size:16px; display:flex; align-items:baseline; gap:9px }
+  .summary strong { display:inline-block; font-size:42px; letter-spacing:-1.5px; font-weight:650 }
+  .summary span { font-size:15px }
+  main.wrap { padding:0 0 46px }
+  .tools { justify-content:space-between; padding:28px 0 20px; gap:18px }
+  h1 { font-size:22px; line-height:1.4; font-weight:660 }
+  .filters { gap:6px; margin-left:20px }
+  .filters button { font-size:13px; padding-inline:11px; min-height:32px; color:var(--muted) }
+  .filters button[aria-pressed=true] { background:var(--soft); color:var(--accent); font-weight:650 }
+  .actions { justify-content:flex-end; gap:12px }
+  .tools .btn,.tools .primary { height:40px; padding-inline:15px }
+  #packageMeta { display:block; text-align:right; font-size:12px; line-height:1.45; white-space:pre-line; margin-right:2px }
+  .table { border-block:1px solid var(--line); background:var(--surface) }
+  .grid { display:grid; align-items:center; grid-template-columns:minmax(140px,1.1fr) minmax(104px,.75fr) minmax(190px,1.3fr) minmax(106px,.78fr) minmax(100px,.7fr) 242px; padding:15px 20px; column-gap:14px }
+  .thead { padding-block:11px; background:color-mix(in srgb,var(--line) 33%,var(--surface)); font-size:13px; font-weight:550; color:var(--muted); border-bottom:1px solid var(--line) }
+  .user { border-bottom:1px solid var(--line) }
+  .user:last-child { border:0 }
+  .grid > *, .name > div { min-width:0; overflow-wrap:anywhere }
+  .name { gap:12px }
+  .name b { font-size:15px; font-weight:650 }
+  .avatar { flex:none; width:36px; height:36px; display:grid; place-items:center; background:var(--soft); color:var(--accent); border-radius:50%; font-size:15px; font-weight:650 }
+  .avatar[data-hue="1"] { color:var(--caution); background:var(--warm) }
+  .avatar[data-hue="2"] { color:var(--muted); background:var(--paper); border:1px solid var(--line) }
+  .sub { font-size:12.5px; color:var(--muted); margin-top:2px; line-height:1.55 }
+  .name .sub:empty { display:none }
+  .status { display:flex; align-items:center; font-weight:550; font-size:13.5px; gap:7px; color:var(--muted) }
+  .status .dot { width:7px; height:7px }
+  .online { color:var(--accent) }
+  .danger,#health.danger { color:var(--danger) }
+  .warn { color:var(--caution) }
+  .flow b,.devtime { font-weight:600 }
+  .flow span,.flow b { display:inline-block }
+  .usage { height:4px; margin:5px 0; border-radius:2px; overflow:hidden; background:var(--line); max-width:175px }
+  .usage div { background:var(--cta); height:100%; transform-origin:left; transition:transform .28s var(--ease) }
+  .usage.full div { background:var(--danger) }
+  .down { margin-left:9px }
+  .ops { justify-content:space-between; gap:0 }
+  .ops button,.kick { min-height:34px; font-size:13px; padding:0 7px; gap:5px; font-weight:550 }
+  .ops .icon,.kick .icon { width:16px; height:16px }
+  .ops button:first-child,.enable { color:var(--accent) }
+  .ops button:last-child { width:34px }
+  .devices:empty { display:none }
+  .devices { padding:0 20px 12px 66px }
+  .device { font-size:13px; padding:6px 13px; gap:18px; background:color-mix(in srgb,var(--soft) 65%,var(--surface)); position:relative }
+  .device + .device { border-top:1px solid var(--line) }
+  .device::before { content:""; position:absolute; width:15px; height:50%; left:-27px; top:0; border:solid var(--edge); border-width:0 0 1px 1px; border-bottom-left-radius:5px }
+  .ip { gap:8px; width:175px; overflow-wrap:anywhere; flex:none }
+  .ip .icon { color:var(--accent); width:17px; height:17px }
+  .devtime { min-width:142px }
+  .started { min-width:132px }
+  .device .sub { margin:0 }
+  .kick { margin-left:auto; color:var(--accent) }
+  .mobileLabel { display:none }
+  .empty { padding:42px 16px; text-align:center; color:var(--muted) }
+  #load { margin-top:28vh; text-align:center; color:var(--muted) }
+  #login { width:min(428px,100%); margin:clamp(0px,9vh,100px) auto 32px; background:var(--surface); box-shadow:0 12px 52px #0c302e0a; border-radius:14px; overflow:hidden }
+  #login .hero { position:relative; height:210px; padding:24px 30px }
+  #login h1 { position:relative; margin-top:29px; font-size:25px }
+  #login .brand { position:relative }
+  #loginForm { padding:12px 32px 32px }
+  #loginForm button { width:100%; height:45px; margin-top:24px; font-size:15px }
+  label { display:block; margin:14px 0 5px; font-size:13px; font-weight:550 }
+  .inputs { display:flex; gap:12px; align-items:center }
+  .inputs > div { flex:1; min-width:0 }
+  .inputs > button { height:44px }
+  .hint { font-size:12.5px; margin-top:5px; color:var(--muted) }
+  dialog { width:min(448px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 30px); border:none; border-radius:13px; margin:auto; padding:24px; background:var(--surface); color:inherit; overflow-wrap:anywhere; box-shadow:0 18px 72px #001f1d30 }
+  dialog::backdrop { background:#041c1c80 }
+  dialog h2 { font-size:19px; font-weight:650; padding-right:32px; margin-bottom:5px }
+  dialog .actions { margin-top:22px; gap:9px }
+  dialog .actions button { min-width:82px }
+  dialog .close { position:absolute; top:21px; right:18px; width:32px; color:var(--muted) }
+  .kv { display:grid; grid-template-columns:auto 1fr auto; gap:8px; align-items:center; margin-top:16px }
+  .kv button,details button { color:var(--accent); font-size:13px }
+  code { font:14px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; user-select:text }
+  .kv code,details code { padding:7px 9px; background:var(--paper); border:1px solid var(--line); border-radius:5px; word-break:break-all }
+  details { border-top:1px solid var(--line); margin-top:17px; padding-top:12px }
+  details code { display:block; margin-top:8px; max-height:100px; overflow:auto; font-size:13px }
+  summary { cursor:pointer; font-size:13px; color:var(--muted) }
+  #copyStatus { flex:1; color:var(--accent); font-size:13px }
+  #manual { white-space:pre-wrap; border:1px solid var(--edge); padding:10px; margin-top:12px; user-select:text; font-size:13px }
+  #histDlg { width:min(800px,calc(100vw - 28px)) }
+  .scroll { margin-top:16px; max-height:56vh; overflow:auto }
+  table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap }
+  td,th { text-align:left; padding:10px; border-bottom:1px solid var(--line) }
+  th { background:var(--paper); color:var(--muted); font-weight:550; position:sticky; top:0 }
+  #moreDlg,#confirmDlg { width:min(370px,calc(100vw - 28px)) }
+  #moreDlg h2 { margin-bottom:16px }
+  #moreDlg .choice { width:100%; justify-content:flex-start; gap:12px; border-radius:0; min-height:46px; border-top:1px solid var(--line) }
+  #confirmText { margin:14px 0; color:var(--muted) }
+  #confirmBtn { color:white; background:#ad3629; border-color:transparent }
+  #confirmBtn:enabled:hover { background:#96281d }
+  #toast { position:fixed; bottom:23px; left:50%; transform:translate(-50%,8px); opacity:0; pointer-events:none; background:var(--ink); color:var(--paper); padding:10px 18px; border-radius:7px; width:max-content; max-width:90vw; overflow-wrap:anywhere; transition:opacity .18s,transform .18s }
+  #toast.show { opacity:1; transform:translate(-50%,0) }
+  @media (max-width:1130px) {
+    .wrap { width:95% }
+    .grid { grid-template-columns:minmax(120px,1fr) 100px minmax(176px,1.4fr) 96px 85px 205px; column-gap:10px; padding-inline:12px }
+    .name { gap:8px }
+    .ops button { padding:0 5px }
+    .ops button:first-child svg { display:none }
+    .device { gap:12px }
+    .ip { width:144px }
+    .devtime { min-width:120px }
+    .panorama .scene { right:-50px }
+  }
+  @media (max-width:920px) {
+    .wrap { width:92% }
+    .identity { gap:10px }
+    .identity > span { font-size:12px; padding-left:10px }
+    #admin { display:none }
+    .overview { min-height:190px }
+    .panorama .scene { width:800px; height:192px; mask-image:linear-gradient(90deg,transparent 13%,#0003 42%,#000 62%) }
+    .tools { flex-wrap:wrap; gap:14px; padding-block:20px 14px }
+    .filters { margin-left:12px }
+    .thead { display:none }
+    .grid { grid-template-columns:1fr 1fr; padding:17px 16px 10px; gap:12px 18px; font-size:13px }
+    .grid .name { font-size:15px; gap:10px }
+    .accountState { justify-self:end; display:flex; flex-direction:column; align-items:flex-end }
+    .flow { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px }
+    .usage { max-width:none; width:100%; order:4 }
+    .flow .sub { margin:0 0 0 auto }
+    .mobileLabel { display:block; font-size:12px; color:var(--muted); margin-bottom:1px }
+    .ops { grid-column:1/-1; border-top:1px solid var(--line); padding-top:7px; justify-content:flex-start; gap:16px }
+    .ops button:first-child svg { display:block }
+    .ops button:last-child { margin-left:auto }
+    .ops button { padding:0 4px }
+    .devices { padding:0 16px 14px }
+    .device { display:grid; grid-template-columns:1fr auto; gap:2px 10px; padding:10px 12px; align-items:center }
+    .device::before { display:none }
+    .ip,.devtime,.started { width:auto; min-width:0 }
+    .devtime { text-align:right }
+    .started { grid-row:2 }
+    .device .sub { grid-column:1; font-size:12px }
+    .kick { grid-column:2; grid-row:2/4; padding:0 3px }
+  }
+  @media (max-width:760px) {
+    .bar { min-height:70px; gap:7px }
+    .identity { display:block }
+    .identity > span { display:block; margin-top:4px; padding:0; border:0 }
+    .brand { font-size:16px; gap:7px }
+    .brand svg { width:28px; height:28px }
+    .account { gap:4px; font-size:12px }
+    #logout { padding:0 4px 0 8px }
+    .account .plain { gap:5px }
+    .tools > .actions { width:100%; justify-content:flex-start; gap:9px; flex-wrap:wrap }
+    .tools > .flex { width:100%; justify-content:space-between }
+    #packageMeta { order:2; font-size:11.5px; text-align:left; margin-right:0 }
+    .tools .btn,.tools .primary { font-size:13px; padding:0 10px; gap:6px }
+    .tools .primary { order:3; margin-left:auto }
+    .overview { min-height:172px; padding:22px 0; gap:18px }
+    .panorama .scene { width:710px; height:172px; right:-40px; mask-image:linear-gradient(90deg,transparent 51%,#0002 64%,#000 83%) }
+    .summary { gap:17px }
+    .summary > div + div { padding-left:17px }
+    .summary strong { font-size:33px }
+    .summary dd { font-size:14px; gap:5px }
+    .summary dt,.service { font-size:13px }
+    .service { gap:9px }
+    #address { padding-left:9px; max-width:58% }
+    #serviceErr { max-width:65% }
+    #login { margin-top:6vh }
+    .scroll { max-height:60vh }
+    #histDlg thead { display:none }
+    #histDlg tr { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:12px 0; border-top:1px solid var(--line) }
+    #histDlg td { white-space:normal; border:none; padding:0; min-width:0 }
+    #histDlg td:last-child { grid-column:1/-1 }
+    #histDlg td::before { content:attr(data-label); font-size:12px; display:block; color:var(--muted) }
+  }
+  @media (max-width:480px) {
+    .account .icon { display:none }
+    .panorama .scene { width:650px; right:-47px; mask-image:linear-gradient(90deg,transparent 61%,#0003 72%,#000 82%) }
+    .summary { gap:14px }
+    .summary > div + div { padding-left:14px }
+    h1 { font-size:20px }
+    .grid { grid-template-columns:minmax(0,1fr) auto; gap:11px 9px; padding-inline:12px }
+    .grid .seen { justify-self:end; text-align:right }
+    .ops { gap:13px }
+    .devices { padding-inline:10px }
+    .flow .sub { flex-basis:100% }
+    .usage { margin-bottom:1px }
+    .device { padding:8px; gap:4px 6px }
+    .device .sub { font-size:12px }
+    .device div.sub { grid-column:1 / -1; grid-row:3 }
+    .device .up,.device .down { display:inline-block; white-space:nowrap }
+    .device .kick { grid-row:2; min-height:32px }
+    .device .devtime { font-size:12px }
+    .kick .icon { display:none }
+    dialog { padding:20px 16px }
+    dialog .close { right:13px; top:17px }
+    #login { min-height:100dvh; border-radius:0; margin:0 }
+    #loginForm { padding-inline:24px }
+    #login .hero { padding:22px 24px; height:clamp(175px,50vw,210px) }
+    #login h1 { margin-top:24px; font-size:22px }
+    input:not([type=checkbox],[type=radio]) { font-size:16px }
+  }
+  @media (max-width:365px) {
+    .tools .btn,.tools .primary { font-size:12px; padding-inline:8px }
+    .tools .actions { gap:6px }
+    .tools .actions .icon { display:none }
+    .summary { gap:10px }
+    .summary > div + div { padding-left:10px }
+    .brand { font-size:15px }
+    .panorama .scene { right:-58px }
+    .account .plain { padding-inline:2px }
+    .ops { gap:8px }
+    .ops button:first-child svg { display:none }
+  }
+  /* First run and server preferences */
+  .help { color:var(--accent); text-decoration:underline; text-underline-offset:3px; font-weight:550; font-size:13px }
+  .help:hover { text-decoration-thickness:2px }
+  #localOnly,#setup { width:min(600px,94%); margin:clamp(16px,5vh,64px) auto 36px; background:var(--surface); border-radius:15px; overflow:hidden; box-shadow:0 9px 48px #0c302e0b; overflow-wrap:anywhere }
+  #localOnly { padding:28px; margin-top:24vh; font-size:16px; line-height:1.9 }
+  #localOnly code { color:var(--accent); font-size:16px }
+  #setup .hero { position:relative; isolation:isolate; background:var(--sky); height:146px; padding:24px 32px }
+  #setup .scene { z-index:-1 }
+  #setup h1 { font-size:25px; margin-top:15px }
+  #steps { display:flex; list-style:none; align-items:center; padding:20px 32px; margin:0; border-bottom:1px solid var(--line); gap:12px }
+  #steps li { color:var(--muted); display:flex; align-items:center; font-size:13px; gap:8px; white-space:nowrap }
+  #steps li + li { flex:1 }
+  #steps li + li::before { content:""; flex:1; border-top:1px solid var(--line); margin-right:4px }
+  #steps b { border:1px solid var(--line); background:var(--paper); width:25px; height:25px; border-radius:50%; display:grid; place-items:center }
+  #steps [aria-current],#steps .done { font-weight:650; color:var(--accent) }
+  #steps [aria-current] b { color:var(--on-cta); background:var(--cta); border-color:transparent }
+  #steps .done b { background:var(--soft) }
+  #setupForm { padding:23px 32px 28px }
+  #setupForm h2 { font-size:19px; margin:0 0 4px }
+  #setupForm .actions { margin-top:23px; justify-content:space-between; gap:10px }
+  #setupForm .actions button { height:43px; min-width:98px }
+  #next { margin-left:auto }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0 }
+  .modes label,.tick { display:flex; gap:8px; align-items:center; cursor:pointer }
+  .modes label { margin:0; border:1px solid var(--edge); border-radius:8px; padding:11px; font-size:14px }
+  .modes label:has(:checked) { background:var(--soft); color:var(--accent); border-color:var(--accent) }
+  .tick { margin:12px 0 0; font-size:14px; line-height:1.5 }
+  .tick input,.modes input { margin:0; width:17px; height:17px; flex:none }
+  .group { margin-top:20px; padding-top:18px; border-top:1px solid var(--line) }
+  .group h3,.sectionTitle { font-size:16px; margin:0; font-weight:650 }
+  .between { display:flex; align-items:center; justify-content:space-between; gap:5px 12px; flex-wrap:wrap }
+  .tokenTools { margin-top:12px; font-size:13px }
+  .tokenTools label { margin:0 }
+  .withSaved { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:0 12px; margin-top:8px }
+  .withSaved .tokenTools { grid-column:2; grid-row:1; margin:0 }
+  .withSaved .secret { grid-column:1; grid-row:1; margin:0 }
+  .withSaved p { grid-column:1/-1 }
+  .secret { display:flex; gap:8px; margin-top:6px }
+  .secretField { flex:1; min-width:0; position:relative }
+  .secret input[type] { padding-right:48px }
+  .secret .reveal { position:absolute; width:38px; top:3px; right:3px; min-height:38px; color:var(--accent) }
+  .checkResult,.copyNote { color:var(--accent); font-size:13px; overflow-wrap:anywhere }
+  .checkResult:not(:empty),.copyNote:not(:empty) { margin-top:7px }
+  .checkResult.error { color:var(--danger) }
+  .notice { font-size:13px; padding:10px 12px; margin-top:12px; border-radius:7px; color:var(--caution); background:var(--warm) }
+  #setup summary { font-weight:550; color:var(--ink); font-size:14px; padding-block:3px }
+  #setupPort { max-width:150px }
+  .routerValues { margin:14px 0 10px; padding:3px 14px; border-radius:9px; background:var(--paper); border:1px solid var(--line) }
+  .routerValues > div { display:grid; align-items:center; grid-template-columns:76px minmax(0,1fr) auto; padding:5px 0; gap:8px }
+  .routerValues > div + div { border-top:1px solid var(--line) }
+  .routerValues dt { color:var(--muted); font-size:13px }
+  .routerValues dd { display:contents }
+  .routerValues code { font-size:15px; font-weight:600; word-break:break-all }
+  .routerValues button { font-size:13px; color:var(--accent); gap:5px }
+  .routerValues svg { width:15px; height:15px }
+  .routerLinks { margin:13px 0 0; gap:9px 12px; font-size:13px }
+  #cfAlert { background:var(--warm); color:var(--caution); font-size:13px; align-self:flex-start; white-space:normal; text-align:left; padding:7px 12px; min-height:34px; border:0 }
+  #settingsDlg { width:min(608px,calc(100vw - 24px)); padding:0; overscroll-behavior:contain; scroll-padding:80px 0 110px }
+  #settingsDlg .head,#settingsDlg .foot { padding:17px 26px; background:var(--surface); position:sticky; z-index:1 }
+  #settingsDlg .head { top:0; border-bottom:1px solid var(--line) }
+  #settingsDlg .foot { bottom:0; border-top:1px solid var(--line) }
+  #settingsDlg h2,#settingsDlg .actions { margin:0 }
+  #settingsDlg .close { top:15px }
+  #settingsDlg .actions { justify-content:flex-end }
+  #settingsDlg .actions a { margin-right:auto }
+  #settingsErr:not(:empty) { margin:0 0 10px; max-height:22vh; overflow:auto }
+  #settingsFields { padding:19px 26px 24px; min-width:0 }
+  #settingsFields .inputs > :last-child { flex:0 0 108px }
+  #settingsFields .inputs label { margin-top:9px }
+  #settingsWait { padding:34px 26px; text-align:center }
+  #cfState { font-size:13px; font-weight:600 }
+  #cfMessage { font-size:13px; margin-top:6px }
+  #savedToken { font-size:13px; gap:6px; flex-wrap:wrap; margin-top:10px }
+  #savedToken span { margin-right:auto }
+  #savedToken button { color:var(--accent); font-size:13px }
+  #savedToken .danger { color:var(--danger) }
+  #setupWait { padding:48px 24px; text-align:center }
+  #setupWait p { margin-top:8px }
+  #retryStart { display:flex; margin:12px auto }
+  @media(max-width:560px) {
+    #setup { margin:0 auto; width:100%; border-radius:0; min-height:100dvh }
+    #setup .hero { padding:20px; height:130px }
+    #setup .scene { width:490px; right:-24px }
+    #setup h1 { font-size:22px }
+    #steps { padding:16px 18px; gap:6px }
+    #steps li { font-size:12px; gap:5px }
+    #steps b { width:22px; height:22px }
+    #steps li + li::before { margin-right:0 }
+    #setupForm { padding:20px }
+    #settingsDlg .head,#settingsDlg .foot,#settingsFields { padding:16px }
+    #settingsFields .inputs > :last-child { flex-basis:84px }
+    .modes { gap:7px }
+    .modes label { padding:11px 7px; gap:5px; font-size:13px }
+    .routerValues { padding-inline:10px }
+    .routerValues > div { grid-template-columns:56px minmax(0,1fr) auto; gap:4px }
+    .routerValues code { font-size:14px }
+    #settingsDlg .actions button { min-width:64px }
+    #cfAlert { max-width:90% }
+  }
+  @media(max-width:370px) {
+    .modes { grid-template-columns:1fr }
+    .routerValues svg { display:none }
+    #steps { padding-inline:12px }
+    #setupForm { padding-inline:16px }
+    #setup .scene { right:-60px }
+    .bar { flex-wrap:wrap; padding-block:9px }
+    .bar .account { margin-left:auto }
+  }
 </style>
 </head>
 <body>
-
-<div id="loginView" class="card login" hidden>
-  <h1>VPN 管理</h1>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <g id="landscape">
+  <defs>
+    <linearGradient id="wide-air" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/><stop offset=".69" stop-color="var(--haze)"/>
+    </linearGradient>
+    <linearGradient id="wide-water" x2=".2" y2="1">
+      <stop stop-color="var(--foam)"/><stop offset="1" stop-color="var(--lake)"/>
+    </linearGradient>
+    <path id="wide-pine" d="M0 0-2 9l1.2-.7L-4 15l2-.6-3.5 6.3 3.1-.8-4.3 7.5 3.6-1.1-5.3 7.3 4.6-.8-6 8.5 8.7-2.1V45h2.2v-5.8l8.7 2.1-5.8-8.5 4.2.9-5.3-7.6 3.7 1.2-4.5-7.7 3.5 1.2L2 14.3l2 .6-3.1-6.7L2 9Z"/>
+    <g id="wide-grove">
+      <use href="#wide-pine" transform="translate(0 11) scale(.7)"/><use href="#wide-pine" transform="translate(7 4) scale(.93)"/>
+      <use href="#wide-pine" transform="translate(15 18) scale(.56)"/><use href="#wide-pine" transform="translate(21 9) scale(.8)"/>
+      <use href="#wide-pine" transform="translate(29 0)"/><use href="#wide-pine" transform="translate(38 13) scale(.7)"/>
+      <use href="#wide-pine" transform="translate(44 12) scale(.71)"/>
+    </g>
+    <g id="wide-forest">
+      <use href="#wide-grove"/><use href="#wide-grove" transform="translate(48 7) scale(.85)"/>
+      <use href="#wide-grove" transform="translate(85 -4) scale(1.1)"/><use href="#wide-grove" transform="translate(132 12) scale(.72)"/>
+    </g>
+  </defs>
+  <path fill="url(#wide-air)" d="M-580-120H610V240H-580Z"/>
+  <circle class="sun" fill="var(--sun)" cx="363" cy="94" r="39"/>
+  <g fill="var(--cloud)">
+    <path d="M240 94h28l14-3h32l12 2h16l23 3H240ZM376 62h16l13-3 18 1 12 3h53v2H365ZM-180 153H35l42 2H-120Z"/>
+    <path d="M294 106h60l15 2h-87ZM146 132h81l15 2h-73Z"/>
+  </g>
+  <g fill="none" stroke="var(--ridge)" stroke-width="1.6" stroke-linecap="round">
+    <path d="M255 75q6-1 9 3 3-6 9-7M232 86q4-1 6 2 2-4 6-5M277 85q3-1 5 2 1-3 5-4"/>
+  </g>
+  <!-- Distant ranges and sunlit faces -->
+  <path fill="var(--far)" d="M-550 205-399 196-311 187-269 192-237 188-164 186-70 165-4 169 28 164 51 169 76 166 106 173 139 163 159 166 193 153 216 154 240 140 254 145 281 124 306 136 372 112 400 116 428 98 459 109 509 86 600 77V240H-550Z"/>
+  <path fill="var(--mount)" d="m104 193 59-20 21-3 22-13 9 2 27-18 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13 16 6 20-12 19 6 16-11 18 8 43-19 55 31 35 64Z"/>
+  <path fill="var(--snow)" d="m205 158 37-17 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13-19-8-8 2-16-15 4 15-15-13-10 14 3-11-14 12-2 9-15 5-12 10-6-6Z"/>
+  <path fill="var(--ridge)" d="m306 94 15 11 7 10 11 5 13 13 17 5 25-15 14 9 14-10 13-9 14 7 39-11v86l-292 1 55-22 14-16 22-11 20-28-5 18 12-7-5 10 13-5-3-11 14 9-11-16 8 4-11-10Z"/>
+  <path fill="var(--mount)" d="m306 94 13 17 7 2-7-8ZM254 171l30-12 18-19-12 21 15-7 11-13-4 11 13-6-3-4 22 6 13-4 12 2-34 11-11 10-48 7Z"/>
+  <path fill="var(--middle)" d="M-490 224-250 202-191 204-157 195-83 189-17 178 7 179 26 175 73 180 89 178 109 180 156 173 182 175 204 171 234 178 273 171 295 172 331 157 357 155 378 142 400 144 421 136 431 137 473 114 562 121V240H-490Z"/>
+  <path fill="url(#wide-water)" d="M-438 195 81 190 246 183 451 187 534 240H-438Z"/>
+  <path fill="var(--foam)" d="m168 201 76-1 9 1-38 1ZM266 192l37-1-4 1-19 1ZM190 211l98-2-23 2h-26l-29 2ZM238 221l48-2-7 2-76 2ZM310 204l35-2-13 2ZM116 198l42-1-13 1Z"/>
+  <g fill="var(--hill)">
+    <path d="M-512 223-358 220-211 206-80 179-4 171 30 177 60 181 107 184 158 192 219 195 158 198-159 233-404 240ZM279 184l39-5 17-5 42-4 38-18 28-4 52-19 47-23v96l-157-10Z"/>
+    <use href="#wide-forest" transform="translate(-12 166) scale(.32)"/><use href="#wide-forest" transform="translate(38 173) scale(.23)"/><use href="#wide-forest" transform="translate(75 177) scale(.22)"/><use href="#wide-forest" transform="translate(110 182) scale(.2)"/>
+    <use href="#wide-forest" transform="translate(309 171) scale(.19)"/><use href="#wide-forest" transform="translate(337 161) scale(.29)"/><use href="#wide-forest" transform="translate(379 146) scale(.38)"/>
+  </g>
+  <g fill="var(--wood)">
+    <path d="M-509 240-335 235-203 232-78 190 0 175 21 181 42 189 88 191 107 197 169 204 211 206 125 211 72 225ZM306 199l42-8 36-1 21-7 52-13 53-33v86l-60-10-47-9Z"/>
+    <use href="#wide-forest" transform="translate(-73 165) scale(.78)"/><use href="#wide-forest" transform="translate(5 172) scale(.52)"/>
+    <use href="#wide-forest" transform="translate(78 182) scale(.41)"/><use href="#wide-grove" transform="translate(139 193) scale(.25)"/>
+    <use href="#wide-forest" transform="translate(328 179) scale(.37)"/><use href="#wide-forest" transform="translate(378 163) scale(.57)"/>
+    <use href="#wide-forest" transform="translate(412 140) scale(.83)"/>
+  </g>
+  <g fill="var(--near)">
+    <path d="M-580 240-244 236-130 220-14 188 46 202 102 214 161 216 205 222 160 227l-32 2 66 4 51 7ZM249 240l56-11 25-2 30-12 32-4 46-21 44-16 111-33v99Z"/>
+    <use href="#wide-forest" transform="translate(-99 170) scale(1.1)"/><use href="#wide-forest" transform="translate(-5 170) scale(1.03)"/>
+    <use href="#wide-grove" transform="translate(117 199) scale(.43)"/><use href="#wide-pine" transform="translate(22 165) scale(1.25)"/>
+    <use href="#wide-grove" transform="translate(325 201) scale(.5)"/><use href="#wide-grove" transform="translate(347 182) scale(.85)"/>
+    <use href="#wide-forest" transform="translate(384 155) scale(1.3)"/><use href="#wide-pine" transform="translate(432 115) scale(2.15)"/>
+    <use href="#wide-pine" transform="translate(469 81) scale(2.84)"/><use href="#wide-pine" transform="translate(453 131) scale(1.86)"/>
+  </g>
+  </g>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="hide" viewBox="0 0 24 24"><path d="m3 3 18 18M10 6Q17 4 22 12l-3 4M6 7q-2 1-4 5 6 10 15 5M10 10a3 3 0 0 0 4 4"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="5.5"/><path d="m12 10 8-8m-4 4 3 3m-1-5 3 3"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.6"/></symbol>
+  <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 -.3 6M3 4v6h6m3-3v6l3 2"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M4 3v6h6"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></symbol>
+</svg>
+<p id="load" role="status">正在读取服务状态…</p>
+<button id="retryStart" hidden>重新读取</button>
+<main id="localOnly" hidden>请在装了服务端的那台电脑上打开 <code>http://127.0.0.1:28080</code> 完成首次设置</main>
+<main id="setup" hidden>
+  <div class="hero">
+    <svg class="scene" viewBox="-410 0 890 240" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#landscape"/></svg>
+    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#0b4741"/>
+  <circle cx="43" cy="17" r="7" fill="#ff8957"/>
+  <path fill="#fffbeb" d="M5 49 23 13l11 22 7-12 18 26H48l-7-10-8 13-10-21-9 18Z"/>
+</svg> Moneypower VPN</div>
+    <h1>首次设置</h1>
+  </div>
+  <ol id="steps" aria-label="设置进度">
+    <li aria-current="step"><b>1</b>管理员账号</li><li><b>2</b>连接地址</li><li><b>3</b>路由器</li>
+  </ol>
+  <form id="setupForm" novalidate>
+    <section id="step1">
+      <h2 tabindex="-1">管理员账号</h2>
+      <p class="muted">以后用它登录管理面板。朋友的账号可以稍后再加。</p>
+      <label for="setupName">用户名</label>
+      <input id="setupName" value="admin" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="setupPassword">密码（至少 8 位）</label>
+      <input id="setupPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="setupRepeat">再输一遍密码</label>
+      <input id="setupRepeat" type="password" autocomplete="new-password" required>
+    </section>
+    <section id="step2" hidden>
+      <h2 tabindex="-1">连接地址</h2>
+      <p class="muted">朋友的客户端会用这个地址找到这台电脑。</p>
+      <fieldset class="modes">
+        <legend class="sr">选择地址类型</legend>
+        <label><input type="radio" name="mode" value="domain" checked>用域名（推荐）</label>
+        <label><input type="radio" name="mode" value="ip" id="ipMode">直接用公网 IP</label>
+      </fieldset>
+      <div id="domainFields">
+        <label for="domain">域名</label>
+        <input id="domain" placeholder="vpn.example.com" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <p class="hint">已有域名可以直接填。<a class="help" href="/guide/#cloudflare-dns" target="_blank" rel="noopener noreferrer">怎么设置域名？</a></p>
+        <div class="group">
+          <h3>Cloudflare 自动更新 <small>可选</small></h3>
+          <p class="hint">填入 Token 就会开启。公网 IP 变了，服务端会把域名指向新地址，朋友不用重新下载客户端。</p>
+          <div id="setupCloud"></div>
+        </div>
+      </div>
+      <div id="ipFields" hidden>
+        <label for="setupIP">公网 IP</label>
+        <input id="setupIP" placeholder="203.0.113.8" autocomplete="off" spellcheck="false">
+        <p class="hint" id="ipMissing" hidden>没检测到公网 IP，请手动填写。</p>
+        <p class="notice">宽带的公网 IP 变了，朋友就需要重新下载客户端。</p>
+      </div>
+      <details id="setupAdvanced">
+        <summary>高级</summary>
+        <label for="setupPort">连接端口</label><input id="setupPort" inputmode="numeric" value="443">
+        <label class="tick"><input type="checkbox" id="setupLan">允许同一局域网里的其他电脑打开管理面板</label>
+      </details>
+    </section>
+    <section id="step3" hidden>
+      <h2 tabindex="-1">路由器</h2>
+      <p id="routeIntro"></p>
+      <div id="setupRouter"></div>
+      <p class="notice">路由器可以稍后再设。请不要把管理面板的 28080 端口转发到外面。</p>
+    </section>
+    <p id="setupErr" class="error" role="alert"></p>
+    <div class="actions"><button type="button" id="back" hidden>上一步</button><button class="primary" id="next">下一步</button></div>
+  </form>
+  <div id="setupWait" role="status" tabindex="-1" hidden><h2>正在启动服务…</h2><p class="muted">启动后会自动登录，请稍候。</p></div>
+</main>
+<template id="tokenBox">
+  <div>
+    <div class="between tokenTools">
+      <label>API Token</label>
+      <a class="help" href="/guide/#cloudflare-token" target="_blank" rel="noopener noreferrer">怎么拿到 Token？</a>
+    </div>
+    <div class="secret">
+      <div class="secretField">
+        <input type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="粘贴 API Token">
+        <button type="button" class="plain reveal" aria-label="显示 Token"><svg class="icon" aria-hidden="true"><use href="#eye"/></svg></button>
+      </div>
+      <button type="button" class="check">检查</button>
+    </div>
+    <p class="checkResult" role="status"></p>
+    <p class="hint">检查不会修改记录。开启后只会更新这一条记录，其他内容不变。Token 只保存在这台电脑上。</p>
+  </div>
+</template>
+<template id="routerBox">
+  <div>
+    <dl class="routerValues"></dl>
+    <p class="copyNote" role="status"></p>
+    <div class="between routerLinks">
+      <span>路由器管理地址　<a class="help" target="_blank" rel="noopener noreferrer"></a><span class="muted" hidden>未检测到</span></span>
+      <a class="help" href="/guide/#router" target="_blank" rel="noopener noreferrer">各品牌路由器怎么设置</a>
+    </div>
+  </div>
+</template>
+<template id="routeValue">
+  <div><dt></dt><dd><code></code><button type="button" class="plain"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>复制</button></dd></div>
+</template>
+<dialog id="settingsDlg" aria-labelledby="settingsTitle">
+  <div class="head">
+    <h2 id="settingsTitle" tabindex="-1">设置</h2>
+    <button class="plain close" data-close aria-label="关闭设置"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+  </div>
+  <p id="settingsWait" role="status" tabindex="-1">正在读取设置…</p>
+  <form id="settingsForm" novalidate hidden>
+    <fieldset id="settingsFields">
+      <h3 class="sectionTitle">连接地址</h3>
+      <div class="inputs">
+        <div><label for="host">域名或公网 IP</label><input id="host" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="vpn.example.com"></div>
+        <div><label for="port">端口</label><input id="port" inputmode="numeric"></div>
+      </div>
+      <p class="hint" id="detectedIP"></p>
+      <p id="changedAddress" class="notice" role="status" hidden>已经发出去的客户端还会连旧地址，请让朋友重新下载客户端。</p>
+      <section class="group">
+        <div class="between"><h3>Cloudflare 自动更新</h3><span id="cfState"></span></div>
+        <p id="cfMessage"></p>
+        <p class="hint" id="cfLast"></p>
+        <div class="flex" id="savedToken">
+          <span id="tokenState"></span>
+          <button type="button" class="plain" id="replaceToken">更换</button>
+          <button type="button" class="plain danger" id="clearToken">删除</button>
+          <button type="button" class="plain" id="undoToken" hidden>撤销</button>
+        </div>
+        <div id="settingsCloud"></div>
+        <label class="tick"><input id="cfAuto" type="checkbox">公网 IP 变化时自动更新域名</label>
+        <p id="cfHint" class="hint" hidden>直接用公网 IP 时，自动更新会关闭。</p>
+      </section>
+      <section class="group">
+        <h3>路由器要填的值</h3>
+        <div id="settingsRouter"></div>
+      </section>
+      <section class="group">
+        <h3>管理面板访问范围</h3>
+        <label class="tick"><input id="lan" type="checkbox">允许同一局域网里的其他电脑打开管理面板</label>
+        <p class="hint">不勾选时，只能在这台电脑上打开。</p>
+      </section>
+    </fieldset>
+    <div class="foot">
+      <p id="settingsErr" class="error" role="alert"></p>
+      <div class="actions">
+        <a class="help" href="/guide/" target="_blank" rel="noopener noreferrer">设置教程</a>
+        <button type="button" data-close>取消</button><button id="saveSettings" class="primary">保存</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<main id="login" hidden>
+  <div class="hero">
+<svg class="scene" viewBox="0 0 480 240" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="air" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/><stop offset=".69" stop-color="var(--haze)"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".2" y2="1">
+      <stop stop-color="var(--foam)"/><stop offset="1" stop-color="var(--lake)"/>
+    </linearGradient>
+    <path id="pine" d="M0 0-2 9l1.2-.7L-4 15l2-.6-3.5 6.3 3.1-.8-4.3 7.5 3.6-1.1-5.3 7.3 4.6-.8-6 8.5 8.7-2.1V45h2.2v-5.8l8.7 2.1-5.8-8.5 4.2.9-5.3-7.6 3.7 1.2-4.5-7.7 3.5 1.2L2 14.3l2 .6-3.1-6.7L2 9Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 11) scale(.7)"/><use href="#pine" transform="translate(7 4) scale(.93)"/>
+      <use href="#pine" transform="translate(15 18) scale(.56)"/><use href="#pine" transform="translate(21 9) scale(.8)"/>
+      <use href="#pine" transform="translate(29 0)"/><use href="#pine" transform="translate(38 13) scale(.7)"/>
+      <use href="#pine" transform="translate(44 12) scale(.71)"/>
+    </g>
+    <g id="forest">
+      <use href="#grove"/><use href="#grove" transform="translate(48 7) scale(.85)"/>
+      <use href="#grove" transform="translate(85 -4) scale(1.1)"/><use href="#grove" transform="translate(132 12) scale(.72)"/>
+    </g>
+  </defs>
+  <path fill="url(#air)" d="M-580-120H610V240H-580Z"/>
+  <circle class="sun" fill="var(--sun)" cx="363" cy="94" r="39"/>
+  <g fill="var(--cloud)">
+    <path d="M240 94h28l14-3h32l12 2h16l23 3H240ZM376 62h16l13-3 18 1 12 3h53v2H365ZM-180 153H35l42 2H-120Z"/>
+    <path d="M294 106h60l15 2h-87ZM146 132h81l15 2h-73Z"/>
+  </g>
+  <g fill="none" stroke="var(--ridge)" stroke-width="1.6" stroke-linecap="round">
+    <path d="M255 75q6-1 9 3 3-6 9-7M232 86q4-1 6 2 2-4 6-5M277 85q3-1 5 2 1-3 5-4"/>
+  </g>
+  <!-- Distant ranges and sunlit faces -->
+  <path fill="var(--far)" d="M-550 205-399 196-311 187-269 192-237 188-164 186-70 165-4 169 28 164 51 169 76 166 106 173 139 163 159 166 193 153 216 154 240 140 254 145 281 124 306 136 372 112 400 116 428 98 459 109 509 86 600 77V240H-550Z"/>
+  <path fill="var(--mount)" d="m104 193 59-20 21-3 22-13 9 2 27-18 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13 16 6 20-12 19 6 16-11 18 8 43-19 55 31 35 64Z"/>
+  <path fill="var(--snow)" d="m205 158 37-17 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13-19-8-8 2-16-15 4 15-15-13-10 14 3-11-14 12-2 9-15 5-12 10-6-6Z"/>
+  <path fill="var(--ridge)" d="m306 94 15 11 7 10 11 5 13 13 17 5 25-15 14 9 14-10 13-9 14 7 39-11v86l-292 1 55-22 14-16 22-11 20-28-5 18 12-7-5 10 13-5-3-11 14 9-11-16 8 4-11-10Z"/>
+  <path fill="var(--mount)" d="m306 94 13 17 7 2-7-8ZM254 171l30-12 18-19-12 21 15-7 11-13-4 11 13-6-3-4 22 6 13-4 12 2-34 11-11 10-48 7Z"/>
+  <path fill="var(--middle)" d="M-490 224-250 202-191 204-157 195-83 189-17 178 7 179 26 175 73 180 89 178 109 180 156 173 182 175 204 171 234 178 273 171 295 172 331 157 357 155 378 142 400 144 421 136 431 137 473 114 562 121V240H-490Z"/>
+  <path fill="url(#water)" d="M-438 195 81 190 246 183 451 187 534 240H-438Z"/>
+  <path fill="var(--foam)" d="m168 201 76-1 9 1-38 1ZM266 192l37-1-4 1-19 1ZM190 211l98-2-23 2h-26l-29 2ZM238 221l48-2-7 2-76 2ZM310 204l35-2-13 2ZM116 198l42-1-13 1Z"/>
+  <g fill="var(--hill)">
+    <path d="M-512 223-358 220-211 206-80 179-4 171 30 177 60 181 107 184 158 192 219 195 158 198-159 233-404 240ZM279 184l39-5 17-5 42-4 38-18 28-4 52-19 47-23v96l-157-10Z"/>
+    <use href="#forest" transform="translate(-12 166) scale(.32)"/><use href="#forest" transform="translate(38 173) scale(.23)"/><use href="#forest" transform="translate(75 177) scale(.22)"/><use href="#forest" transform="translate(110 182) scale(.2)"/>
+    <use href="#forest" transform="translate(309 171) scale(.19)"/><use href="#forest" transform="translate(337 161) scale(.29)"/><use href="#forest" transform="translate(379 146) scale(.38)"/>
+  </g>
+  <g fill="var(--wood)">
+    <path d="M-509 240-335 235-203 232-78 190 0 175 21 181 42 189 88 191 107 197 169 204 211 206 125 211 72 225ZM306 199l42-8 36-1 21-7 52-13 53-33v86l-60-10-47-9Z"/>
+    <use href="#forest" transform="translate(-73 165) scale(.78)"/><use href="#forest" transform="translate(5 172) scale(.52)"/>
+    <use href="#forest" transform="translate(78 182) scale(.41)"/><use href="#grove" transform="translate(139 193) scale(.25)"/>
+    <use href="#forest" transform="translate(328 179) scale(.37)"/><use href="#forest" transform="translate(378 163) scale(.57)"/>
+    <use href="#forest" transform="translate(412 140) scale(.83)"/>
+  </g>
+  <g fill="var(--near)">
+    <path d="M-580 240-244 236-130 220-14 188 46 202 102 214 161 216 205 222 160 227l-32 2 66 4 51 7ZM249 240l56-11 25-2 30-12 32-4 46-21 44-16 111-33v99Z"/>
+    <use href="#forest" transform="translate(-99 170) scale(1.1)"/><use href="#forest" transform="translate(-5 170) scale(1.03)"/>
+    <use href="#grove" transform="translate(117 199) scale(.43)"/><use href="#pine" transform="translate(22 165) scale(1.25)"/>
+    <use href="#grove" transform="translate(325 201) scale(.5)"/><use href="#grove" transform="translate(347 182) scale(.85)"/>
+    <use href="#forest" transform="translate(384 155) scale(1.3)"/><use href="#pine" transform="translate(432 115) scale(2.15)"/>
+    <use href="#pine" transform="translate(469 81) scale(2.84)"/><use href="#pine" transform="translate(453 131) scale(1.86)"/>
+  </g>
+</svg>
+    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#0b4741"/>
+  <circle cx="43" cy="17" r="7" fill="#ff8957"/>
+  <path fill="#fffbeb" d="M5 49 23 13l11 22 7-12 18 26H48l-7-10-8 13-10-21-9 18Z"/>
+</svg> Moneypower VPN</div><h1>管理员登录</h1>
+  </div>
   <form id="loginForm">
-    <label for="lu">管理员用户名</label>
-    <input id="lu" type="text" autocomplete="username" required>
-    <label for="lp">密码</label>
-    <input id="lp" type="password" autocomplete="current-password" required>
-    <div class="err" id="loginErr"></div>
-    <button class="btn primary" style="width:100%">登录</button>
+    <label for="lu">管理员用户名</label><input id="lu" type="text" autocomplete="username" spellcheck="false" required>
+    <label for="lp">密码</label><input id="lp" type="password" autocomplete="current-password" required>
+    <p id="loginErr" class="error" role="alert"></p>
+    <button class="primary">登录</button>
   </form>
-</div>
-
-<div id="mainView" class="wrap" hidden>
+</main>
+<div id="dashboard" hidden>
   <header>
-    <h1>VPN 管理</h1>
-    <span class="pill"><span class="dot" id="hyDot"></span><span id="hyText">…</span></span>
-    <span class="pill" id="onlinePill">在线 0 台</span>
-    <span class="pill" id="addrPill"></span>
-    <span class="spacer"></span>
-    <button class="btn primary" id="addBtn">添加用户</button>
-    <button class="btn" id="pwBtn">改管理员密码</button>
-    <button class="btn" id="logoutBtn">退出</button>
+    <div class="wrap bar">
+      <div class="identity"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#0b4741"/>
+  <circle cx="43" cy="17" r="7" fill="#ff8957"/>
+  <path fill="#fffbeb" d="M5 49 23 13l11 22 7-12 18 26H48l-7-10-8 13-10-21-9 18Z"/>
+</svg> Moneypower VPN</div><span id="serverVersion"></span></div>
+      <div class="account">
+        <span class="flex" id="admin"><svg class="icon" aria-hidden="true"><use href="#person"/></svg><span id="adminName"></span></span>
+        <button class="plain" id="settingsBtn" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>设置</button>
+        <button class="plain" id="pwBtn" aria-label="修改管理员密码"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>修改密码</button>
+        <button class="plain" id="logout"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg>退出</button>
+      </div>
+    </div>
   </header>
-  <div class="card scroll">
-    <table>
-      <thead><tr><th>用户</th><th>状态</th><th>流量</th><th>到期</th><th>最近在线</th><th>操作</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <div class="empty" id="empty" hidden>还没有用户。点右上角「添加用户」创建第一个。</div>
+  <div class="panorama">
+<svg class="scene" viewBox="-520 0 1000 240" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><use href="#landscape"/></svg>
+    <div class="wrap overview">
+      <div class="service"><div class="flex" id="health" role="status"><i class="dot"></i><span id="hyText"></span></div><span id="address"></span></div>
+      <dl class="summary" aria-live="polite" aria-atomic="true">
+        <div><dt>在线用户</dt><dd><strong id="people"></strong><span id="count"></span></dd></div>
+        <div><dt>在线设备</dt><dd><strong id="devices"></strong>台</dd></div>
+      </dl>
+      <button id="cfAlert" aria-haspopup="dialog" hidden>Cloudflare 自动更新失败，打开设置查看原因 →</button>
+      <p id="serviceErr" class="error" role="alert" hidden></p>
+    </div>
   </div>
+  <main class="wrap">
+    <p id="network" class="error" role="alert"></p>
+    <div class="tools">
+      <div class="flex">
+        <h1>用户管理</h1>
+        <div class="filters" role="group" aria-label="筛选用户">
+          <button class="plain" id="all" aria-pressed="true">全部</button>
+          <button class="plain" id="online" aria-pressed="false">仅在线</button>
+        </div>
+      </div>
+      <div class="actions">
+        <span class="muted" id="packageMeta"></span>
+        <a class="btn" id="package" href="/api/client/package" aria-describedby="packageMeta" download><svg class="icon" aria-hidden="true"><use href="#download"/></svg>下载客户端</a>
+        <button class="primary" id="addBtn"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>添加用户</button>
+      </div>
+    </div>
+    <div class="table">
+      <div class="grid thead" aria-hidden="true"><span>用户</span><span>状态</span><span>已用流量 / 配额</span><span>到期日期</span><span>最近在线</span><span>操作</span></div>
+      <div id="rows"></div>
+      <p class="empty" id="empty" hidden></p>
+    </div>
+    <div class="sr" aria-live="polite" id="changes"></div>
+  </main>
 </div>
-
-<dialog id="userDlg">
+<template id="userRow">
+  <article class="user">
+    <div class="grid">
+      <div class="name"><span class="avatar" aria-hidden="true"></span><div><b class="username"></b><p class="sub note"></p></div></div>
+      <div class="accountState"><div class="status"><i class="dot"></i><span></span></div><p class="sub condition"></p></div>
+      <div class="flow">
+        <div><b class="used"></b> <span class="muted quota"></span></div>
+        <div class="usage" hidden><div></div></div>
+        <div class="sub"><span class="up"></span><span class="down"></span></div>
+      </div>
+      <div><span class="mobileLabel">到期日期</span><span class="expires"></span></div>
+      <div class="seen"><span class="mobileLabel">最近在线</span><span class="last"></span></div>
+      <div class="ops">
+        <button class="plain" data-act="info"><svg class="icon" aria-hidden="true"><use href="#key"/></svg>登录信息</button>
+        <button class="plain" data-act="edit">编辑</button>
+        <button class="plain" data-act="toggle"></button>
+        <button class="plain" data-act="more" aria-haspopup="dialog" aria-label="更多操作"><svg class="icon" aria-hidden="true"><use href="#more"/></svg></button>
+      </div>
+    </div>
+    <div class="devices"></div>
+  </article>
+</template>
+<template id="deviceRow">
+  <div class="device">
+    <div class="ip flex"><svg class="icon" aria-hidden="true"><use href="#monitor"/></svg><span></span></div>
+    <span class="devtime"></span><span class="started sub"></span>
+    <div class="sub">本次 <span class="up"></span><span class="down"></span></div>
+    <button class="plain kick" title="断开这台设备，5 分钟内不能重连"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg><span>让它下线</span></button>
+  </div>
+</template>
+<dialog id="userDlg" aria-labelledby="userTitle">
   <form id="userForm">
-    <h2 id="userDlgTitle">添加用户</h2>
-    <label for="fName">用户名</label>
-    <input id="fName" type="text" maxlength="32" required pattern="[A-Za-z0-9_.\-]{1,32}">
-    <div class="hint">字母、数字、下划线、点、短横线</div>
+    <h2 id="userTitle">添加用户</h2>
+    <label for="fName">用户名</label><input id="fName" autocomplete="off" type="text" maxlength="32" pattern="[A-Za-z0-9_.\-]{1,32}" required>
+    <p class="hint">可用字母、数字、下划线、点和短横线。</p>
     <label for="fPass">密码</label>
-    <div class="row">
-      <input id="fPass" type="text" maxlength="64" autocomplete="off">
-      <button type="button" class="btn" id="genBtn" style="flex:0 0 auto">随机生成</button>
+    <div class="inputs"><input id="fPass" type="text" maxlength="64" autocomplete="off" spellcheck="false"><button type="button" id="genBtn">随机生成</button></div>
+    <label for="fNote">备注</label><input id="fNote" type="text" maxlength="200" placeholder="例如小王">
+    <div class="inputs">
+      <div><label for="fQuota">流量配额（GB）</label><input id="fQuota" type="number" min="0" step="any" value="0"></div>
+      <div><label for="fDev">同时在线设备上限</label><input id="fDev" type="number" min="0" max="100" step="1" value="0"></div>
     </div>
-    <label for="fNote">备注</label>
-    <input id="fNote" type="text" maxlength="200" placeholder="比如：小王，打暗黑">
-    <div class="row">
-      <div><label for="fQuota">流量配额（GB）</label><input id="fQuota" type="number" min="0" step="any" value="0">
-        <div class="hint">0 表示不限</div></div>
-      <div><label for="fDev">同时在线设备上限</label><input id="fDev" type="number" min="0" max="100" step="1" value="0">
-        <div class="hint">0 表示不限</div></div>
-    </div>
-    <label for="fExp">到期日期</label>
-    <input id="fExp" type="date">
-    <div class="hint">留空表示永不过期；填了的话，当天结束后失效</div>
-    <div class="err" id="userErr"></div>
-    <div class="actions">
-      <button type="button" class="btn" data-close>取消</button>
-      <button class="btn primary">保存</button>
-    </div>
+    <p class="hint">流量和设备数填 0 表示不限。</p>
+    <label for="fExp">到期日期</label><input id="fExp" type="date">
+    <p class="hint">留空表示长期有效。选定日期后，当天结束时失效。</p>
+    <p class="error" id="userErr" role="alert"></p>
+    <div class="actions"><button type="button" data-close>取消</button><button class="primary">保存</button></div>
   </form>
 </dialog>
-
-<dialog id="infoDlg">
-  <div class="body">
-    <h2>登录信息</h2>
-    <div class="sub">把用户名和密码发给对方，在 Windows 客户端里登录。</div>
-    <div class="kv">
-      <span class="sub">用户名</span><code id="iUser"></code><button class="btn small" data-copy="iUser">复制</button>
-      <span class="sub">密码</span><code id="iPass"></code><button class="btn small" data-copy="iPass">复制</button>
-    </div>
-    <div class="sub" style="margin-top:18px">备用：对方如果用 v2rayN 等第三方客户端，导入下面这条链接。</div>
-    <code class="link" id="iLink"></code>
-    <div class="actions">
-      <button class="btn" data-copy="iLink">复制链接</button>
-      <button class="btn primary" data-close>好</button>
-    </div>
+<dialog id="infoDlg" aria-labelledby="infoTitle">
+  <button type="button" class="plain close" data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+  <h2 id="infoTitle">登录信息</h2>
+  <p class="sub">一起复制后，可把账号、密码和连接步骤发给朋友。</p>
+  <div class="kv">
+    <span class="muted">用户名</span><code id="iUser"></code><button class="plain" aria-label="复制用户名" data-copy="iUser">复制</button>
+    <span class="muted">密码</span><code id="iPass"></code><button class="plain" aria-label="复制密码" data-copy="iPass">复制</button>
   </div>
+  <details id="advanced"><summary>第三方客户端导入链接</summary><code id="iLink"></code><button class="plain" data-copy="iLink"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>复制链接</button></details>
+  <div id="manual" tabindex="0" hidden></div>
+  <div class="actions"><span id="copyStatus" role="status"></span><button class="primary" data-copy="both"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>一起复制</button></div>
 </dialog>
-
-<dialog id="pwDlg">
+<dialog id="pwDlg" aria-labelledby="pwTitle">
   <form id="pwForm">
-    <h2>修改管理员密码</h2>
+    <h2 id="pwTitle">修改管理员密码</h2>
     <label for="pOld">原密码</label><input id="pOld" type="password" autocomplete="current-password" required>
     <label for="pNew">新密码（至少 8 位）</label><input id="pNew" type="password" autocomplete="new-password" minlength="8" required>
-    <div class="err" id="pwErr"></div>
-    <div class="actions">
-      <button type="button" class="btn" data-close>取消</button>
-      <button class="btn primary">保存</button>
-    </div>
+    <p class="error" id="pwErr" role="alert"></p>
+    <div class="actions"><button type="button" data-close>取消</button><button class="primary">保存</button></div>
   </form>
 </dialog>
-
-<div class="toast" id="toast"></div>
-
+<dialog id="moreDlg" aria-labelledby="moreTitle">
+  <button type="button" class="plain close" data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+  <h2 id="moreTitle"></h2>
+  <button class="plain choice" id="histBtn"><svg class="icon" aria-hidden="true"><use href="#history"/></svg>连接记录</button>
+  <button class="plain choice" id="resetBtn"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg>清零流量</button>
+  <button class="plain choice danger" id="deleteBtn"><svg class="icon" aria-hidden="true"><use href="#trash"/></svg>删除用户</button>
+</dialog>
+<dialog id="confirmDlg" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <h2 id="confirmTitle"></h2><p id="confirmText"></p><p class="error" id="confirmErr" role="alert"></p>
+  <div class="actions"><button data-close autofocus>取消</button><button id="confirmBtn"></button></div>
+</dialog>
+<dialog id="histDlg" aria-labelledby="histTitle">
+  <button type="button" class="plain close" data-close aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+  <h2 id="histTitle">连接记录</h2><p class="sub">最近 50 次已结束的连接，按本机时间显示。</p>
+  <div class="scroll">
+    <table><thead><tr><th>连上</th><th>断开</th><th>时长</th><th>IP 地址</th><th>上传 / 下载</th></tr></thead><tbody id="histRows"></tbody></table>
+    <p id="histEmpty" class="empty" role="status"></p>
+  </div>
+  <div class="actions"><button class="primary" data-close>关闭</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
-let state = null, editing = null, timer = null;
-
-async function api(method, path, body) {
-  const res = await fetch(path, {
-    method, headers: { 'Content-Type': 'application/json', 'X-VPN': '1' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  let data = {};
-  try { data = await res.json(); } catch (e) {}
-  if (res.status === 401 && path !== '/api/login') { showLogin(); throw new Error('未登录'); }
-  if (!res.ok) throw new Error(data.error || ('请求失败（' + res.status + '）'));
-  return data;
+function put(node, value) {
+  const next = String(value ?? '');
+  if (node.textContent === next) return false;
+  node.textContent = next;
+  return true;
 }
-
-function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function motion(node, frames, duration = 240) {
+  if (!node || document.hidden || reduced.matches || !node.animate) return;
+  return node.animate(frames, {duration, easing:'cubic-bezier(.2,.72,.24,1)'});
 }
+function appear(node, distance = 6) {
+  return motion(node, [{opacity:0, transform:'translateY(' + distance + 'px)'}, {opacity:1, transform:'none'}]);
+}
+function syncMotion() {
+  document.documentElement.classList.toggle('hidden', document.hidden);
+  if (document.hidden || reduced.matches) {
+    for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } }
+  }
+}
+document.addEventListener('visibilitychange', syncMotion);
+reduced.addEventListener('change', syncMotion);
+syncMotion();
 
-function fmtBytes(n) {
-  if (n >= 1 << 30) return (n / (1 << 30)).toFixed(2) + ' GB';
-  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + ' MB';
-  if (n >= 1 << 10) return (n / (1 << 10)).toFixed(0) + ' KB';
+// Apply the newest snapshot only after the pointer's click has been delivered.
+let held = false, pendingPaint;
+function paint(fn) {
+  if (held) pendingPaint = fn;
+  else { pendingPaint = null; fn(); }
+}
+document.addEventListener('pointerdown', () => { held = true; }, true);
+function release() {
+  held = false;
+  setTimeout(() => { if (!held && pendingPaint) paint(pendingPaint); }, 0);
+}
+document.addEventListener('pointerup', release, true);
+document.addEventListener('pointercancel', release, true);
+window.addEventListener('blur', release);
+function bytes(n) {
+  n = Number(n) || 0;
+  if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(2) + ' GB';
+  if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(1) + ' MB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
   return n + ' B';
 }
-
-function fmtSeen(s) {
-  const t = new Date(s);
-  if (!s || t.getFullYear() < 2000) return '从未';
-  const mins = Math.floor((Date.now() - t) / 60000);
-  if (mins < 2) return '刚刚';
-  if (mins < 60) return mins + ' 分钟前';
-  if (mins < 1440) return Math.floor(mins / 60) + ' 小时前';
-  return Math.floor(mins / 1440) + ' 天前';
+const rows = new Map();
+let state, timer, version = 0, loading = false, onlineOnly = false;
+let editing, selected, histRequest = 0;
+const pathFor = name => '/api/users/' + encodeURIComponent(name);
+const query = (node, selector) => node.querySelector(selector);
+const clone = id => $(id).content.firstElementChild.cloneNode(true);
+function notify(msg) {
+  put($('toast'), msg);
+  $('toast').classList.add('show');
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => $('toast').classList.remove('show'), 2400);
 }
-
-function el(tag, attrs, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
-  }
-  for (const k of kids) e.append(k);
-  return e;
+function show(dialog, focus) {
+  dialog.showModal();
+  if (focus) focus.focus({preventScroll:true});
+  dialog.scrollTop = 0;
+  motion(dialog, [{opacity:0,transform:'translateY(9px) scale(.985)'},{opacity:1,transform:'none'}], 220);
 }
-
-const STATUS = { ok: ['正常', 'ok'], disabled: ['已停用', 'off'], expired: ['已过期', 'bad'], quota: ['流量用尽', 'bad'] };
-
-function render() {
-  const s = state.server;
-  $('hyDot').className = 'dot ' + (s.hysteria_ok ? 'ok' : 'bad');
-  $('hyText').textContent = s.hysteria_ok ? 'Hysteria 正常' : 'Hysteria 无响应';
-  $('hyText').title = s.hysteria_err || '';
-  $('onlinePill').textContent = '在线 ' + s.online_total + ' 台';
-  $('addrPill').textContent = s.public_host + ':' + s.public_port + ' · v' + s.version;
-  const rows = $('rows'); rows.replaceChildren();
-  $('empty').hidden = state.users.length > 0;
-  for (const u of state.users) {
-    const used = u.used_up + u.used_down;
-    const [stText, stCls] = STATUS[u.status] || [u.status, 'off'];
-    const online = u.online > 0
-      ? el('span', { class: 'tag ok' }, '● 在线 ' + u.online + ' 台')
-      : el('span', { class: 'tag off' }, '离线');
-    const flow = el('div', {}, fmtBytes(used) + (u.quota_bytes > 0 ? ' / ' + fmtBytes(u.quota_bytes) : ' / 不限'));
-    if (u.quota_bytes > 0) {
-      const pct = Math.min(100, used / u.quota_bytes * 100);
-      flow.append(el('div', { class: 'bar' + (pct >= 100 ? ' full' : '') }, el('i', { style: 'width:' + pct + '%' })));
-    }
-    rows.append(el('tr', {},
-      el('td', {}, el('div', { class: 'name' }, u.username), el('div', { class: 'sub' }, u.note || '')),
-      el('td', {}, online, el('div', { class: 'tag ' + stCls }, stText)),
-      el('td', {}, flow, el('div', { class: 'sub' }, '↑ ' + fmtBytes(u.used_up) + '  ↓ ' + fmtBytes(u.used_down))),
-      el('td', {}, u.expires_at || '永不'),
-      el('td', {}, fmtSeen(u.last_seen)),
-      el('td', {}, el('div', { class: 'ops' },
-        el('button', { class: 'btn small', onclick: () => openInfo(u) }, '登录信息'),
-        el('button', { class: 'btn small', onclick: () => openUser(u) }, '编辑'),
-        el('button', { class: 'btn small', onclick: () => act('POST', u, '', { enabled: !u.enabled }, u.enabled ? '已停用' : '已启用') }, u.enabled ? '停用' : '启用'),
-        el('button', { class: 'btn small', onclick: () => act('POST', u, '/kick', {}, '已踢下线') }, '踢下线'),
-        el('button', { class: 'btn small', onclick: () => confirm('把 ' + u.username + ' 的已用流量清零？') && act('POST', u, '/reset', {}, '流量已清零') }, '清零流量'),
-        el('button', { class: 'btn small danger', onclick: () => confirm('删除用户 ' + u.username + '？此操作不可撤销。') && act('DELETE', u, '', undefined, '已删除') }, '删除'),
-      )),
-    ));
-  }
+async function closeDialog(dialog) {
+  if (!dialog.open || dialog.dataset.closing || (dialog === settingsDlg && saving)) return;
+  dialog.dataset.closing = '1';
+  const a = motion(dialog, [{opacity:1,transform:'none'},{opacity:0,transform:'translateY(6px) scale(.99)'}], 150);
+  if (a) await a.finished.catch(() => {});
+  dialog.close();
+  delete dialog.dataset.closing;
 }
-
-async function act(method, u, suffix, body, done) {
-  try { await api(method, '/api/users/' + encodeURIComponent(u.username) + suffix, body); toast(done); await refresh(); }
-  catch (e) { toast(e.message); }
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.addEventListener('cancel', e => { e.preventDefault(); closeDialog(dialog); });
+  dialog.querySelectorAll('[data-close]').forEach(button => button.onclick = () => closeDialog(dialog));
 }
-
-async function refresh() {
-  try { state = await api('GET', '/api/state'); showMain(); render(); } catch (e) {}
+function showLogin(message = '') {
+  version++; loading = false;
+  clearInterval(timer); timer = null; onlineOnly = false;
+  pendingPaint = null;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('setup').hidden = $('cfAlert').hidden = true;
+  settingsRead++; reading = false;
+  document.title = '管理面板 · Moneypower VPN';
+  const newLogin = $('login').hidden;
+  $('load').hidden = $('dashboard').hidden = true;
+  $('login').hidden = false;
+  put($('loginErr'), message);
+  if (newLogin) $('lu').focus({preventScroll:true});
+  for (const row of rows.values()) row.node.remove();
+  rows.clear(); state = null;
+  $('pwForm').reset(); $('userForm').reset();
 }
-
-function showLogin() { clearInterval(timer); $('mainView').hidden = true; $('loginView').hidden = false; $('lu').focus(); }
-function showMain() {
-  $('loginView').hidden = true; $('mainView').hidden = false;
-  clearInterval(timer); timer = setInterval(refresh, 5000);
-}
-
-function randomPass() {
-  const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const a = new Uint32Array(10); crypto.getRandomValues(a);
-  return Array.from(a, n => abc[n % abc.length]).join('');
-}
-
-function openUser(u) {
-  editing = u || null;
-  $('userDlgTitle').textContent = u ? '编辑用户 ' + u.username : '添加用户';
-  $('fName').value = u ? u.username : ''; $('fName').disabled = !!u;
-  $('fPass').value = u ? u.password : randomPass();
-  $('fNote').value = u ? u.note : '';
-  $('fQuota').value = u ? +(u.quota_bytes / (1 << 30)).toFixed(3) : 0;
-  $('fDev').value = u ? u.max_devices : 0;
-  $('fExp').value = u ? u.expires_at : '';
-  $('userErr').textContent = '';
-  $('userDlg').showModal();
-  (u ? $('fNote') : $('fName')).focus();
-}
-
-function openInfo(u) {
-  $('iUser').textContent = u.username; $('iPass').textContent = u.password; $('iLink').textContent = u.link;
-  $('infoDlg').showModal();
-}
-
-$('loginForm').addEventListener('submit', async e => {
-  e.preventDefault(); $('loginErr').textContent = '';
-  try { await api('POST', '/api/login', { username: $('lu').value, password: $('lp').value }); $('lp').value = ''; await refresh(); }
-  catch (err) { $('loginErr').textContent = err.message; }
-});
-
-$('userForm').addEventListener('submit', async e => {
-  e.preventDefault(); $('userErr').textContent = '';
-  const body = {
-    username: $('fName').value.trim(), password: $('fPass').value, note: $('fNote').value.trim(),
-    quota_gb: parseFloat($('fQuota').value) || 0, max_devices: parseInt($('fDev').value, 10) || 0, expires_at: $('fExp').value,
-  };
+async function api(method, path, body, timeout = 12000) {
+  let res;
   try {
-    if (editing) await api('POST', '/api/users/' + encodeURIComponent(editing.username), body);
-    else await api('POST', '/api/users', body);
-    $('userDlg').close(); toast('已保存'); await refresh();
-  } catch (err) { $('userErr').textContent = err.message; }
+    res = await fetch(path, {method, headers:{'Content-Type':'application/json','X-VPN':'1'},
+      body:body === undefined ? undefined : JSON.stringify(body), cache:'no-store',signal:AbortSignal.timeout(timeout)});
+  } catch { throw new Error('暂时联系不上服务器，请检查网络。'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(data.error || '请求失败，请重试。');
+    error.unauthorized = res.status === 401 && path !== '/api/login';
+    throw error;
+  }
+  return data;
+}
+function handleError(err, target) {
+  if (err.unauthorized) showLogin('登录已过期，请重新登录。');
+  else if (target) put(target, err.message);
+  else notify(err.message);
+}
+async function refresh(force = false) {
+  if (saving || (loading && !force)) return;
+  const ticket = ++version;
+  loading = true;
+  try {
+    const next = await api('GET','/api/state');
+    if (ticket !== version) return;
+    paint(() => {
+      if (ticket !== version) return;
+      $('setup').hidden = $('login').hidden = $('load').hidden = true;
+      document.title = '管理面板 · Moneypower VPN';
+      $('dashboard').hidden = false;
+      put($('network'), '');
+      render(next);
+      readSettings();
+      if (!timer) timer = setInterval(refresh, 5000);
+    });
+  } catch (err) {
+    if (ticket !== version) return;
+    if (err.unauthorized) showLogin(state ? '登录已过期，请重新登录。' : '');
+    else if (!state) showLogin(err.message);
+    else put($('network'), err.message + ' 目前显示上次读取的数据。');
+  } finally { if (ticket === version) loading = false; }
+}
+function seen(value) {
+  const time = new Date(value);
+  if (!value || !Number.isFinite(+time) || time.getFullYear() < 2000) return '从未上线';
+  const m = Math.floor((Date.now()-time)/60000);
+  return m < 2 ? '刚刚' : m < 60 ? m+' 分钟前' : m < 1440 ? Math.floor(m/60)+' 小时前' : Math.floor(m/1440)+' 天前';
+}
+function when(value) {
+  const t = new Date(value), pad = n => String(n).padStart(2,'0');
+  if (!value || !Number.isFinite(+t)) return '未知';
+  const date = t.toDateString() === new Date().toDateString() ? '今天' : (t.getMonth()+1)+'月'+t.getDate()+'日';
+  return date + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+}
+function duration(ms) {
+  const m = Math.floor(ms / 60000);
+  if (!Number.isFinite(m)) return '未知';
+  if (m < 1) return '不到 1 分钟';
+  if (m < 60) return m+' 分钟';
+  if (m < 1440) return Math.floor(m/60)+' 小时 '+m%60+' 分';
+  return Math.floor(m/1440)+' 天 '+Math.floor(m%1440/60)+' 小时';
+}
+function number(node, value, animate) {
+  if (put(node,value) && animate) appear(node,3);
+}
+function traffic(node, data, animate) {
+  number(query(node,'.up'), '↑ ' + bytes(data.up), animate);
+  number(query(node,'.down'), '↓ ' + bytes(data.down), animate);
+}
+// Keep the same nodes (and their focus) when the order in a snapshot changes.
+function reconcile(parent, records, items, key, create, patch, initial = false) {
+  const valid = new Set();
+  for (const item of items) {
+    const id = key(item);
+    valid.add(id);
+    let rec = records.get(id);
+    const fresh = !rec;
+    if (fresh) {
+      rec = create(item); records.set(id,rec);
+      parent.append(rec.node);
+    } else if (rec.leaving) {
+      rec.leaving.cancel(); rec.leaving = null;
+    }
+    patch(rec,item,!fresh);
+    if (fresh && !initial) appear(rec.node);
+  }
+  for (const [id, rec] of records) {
+    if (valid.has(id) || rec.leaving) continue;
+    const remove = () => {
+      if (records.get(id) !== rec) return;
+      if (rec.node.contains(document.activeElement)) {
+        (rec.node.closest('.devices')?.closest('.user').querySelector('button') || $('addBtn')).focus({preventScroll:true});
+      }
+      rec.node.remove(); records.delete(id);
+    };
+    rec.leaving = motion(rec.node,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-4px)'}],175);
+    if (rec.leaving) rec.leaving.finished.then(remove, () => {});
+    else remove();
+  }
+}
+function makeDevice(owner) {
+  const node = clone('deviceRow');
+  const rec = {node,owner};
+  query(node,'.kick').onclick = () => {
+    if (rec.data.kicking || rec.leaving) return;
+    act(query(node,'.kick'), owner.data.username, '/kick', {id:rec.data.id}, '已通知设备下线，5 分钟内不能重连。');
+  };
+  return rec;
+}
+function updateDevice(rec,d,animate) {
+  const {node} = rec;
+  rec.data = d;
+  put(query(node,'.ip span'), d.ip || '地址未知');
+  put(query(node,'.started'), when(d.start)+' 连上');
+  number(query(node,'.devtime'), '已连 '+duration(Date.now()-new Date(d.start)), animate);
+  traffic(node,d,animate);
+  const kick = query(node,'.kick');
+  kick.setAttribute('aria-disabled', String(!!d.kicking));
+  put(query(kick,'span'), d.kicking ? '正在下线…' : '让它下线');
+}
+function makeUser(u) {
+  const node = clone('userRow'), rec = {node, devices:new Map()};
+  node.setAttribute('aria-label',u.username);
+  node.addEventListener('focusout', () => queueMicrotask(() => {
+    if (onlineOnly && !rec.data.online && !node.contains(document.activeElement)) node.hidden = true;
+  }));
+  const avatar = query(node,'.avatar');
+  put(avatar,u.username.slice(0,1).toUpperCase());
+  avatar.dataset.hue = String(u.username.charCodeAt(0)%3);
+  put(query(node,'.username'),u.username);
+  for (const button of node.querySelectorAll('[data-act]')) {
+    button.onclick = () => {
+      if (rec.leaving) return;
+      const user = rec.data;
+      switch (button.dataset.act) {
+        case 'info': openInfo(user); break;
+        case 'edit': openUser(user); break;
+        case 'toggle': act(button,user.username,'',{enabled:!user.enabled},user.enabled?'已停用':'已启用'); break;
+        case 'more': selected = user.username; put($('moreTitle'),selected+' 的操作'); show($('moreDlg'),$('histBtn')); break;
+      }
+    };
+  }
+  return rec;
+}
+const conditions = {ok:'正常',disabled:'已停用',expired:'已过期',quota:'流量用尽'};
+function updateUser(rec,u,animate) {
+  const {node} = rec, used = u.used_up + u.used_down;
+  rec.data = u;
+  const field = selector => query(node,selector);
+  put(field('.note'),u.note);
+  const online = u.online > 0;
+  field('.status').classList.toggle('online',online);
+  if (put(field('.status span'),online ? '在线 '+u.online+' 台' : '离线') && animate) appear(field('.status'));
+  const condition = field('.condition');
+  put(condition, (conditions[u.status] || '未知') + (u.max_devices ? ' · 限 '+u.max_devices+' 台' : ''));
+  condition.classList.toggle('danger',u.status === 'expired' || u.status === 'quota');
+  condition.classList.toggle('warn',u.status === 'disabled');
+  number(field('.used'),bytes(used),animate);
+  put(field('.quota'),u.quota_bytes ? '/ '+bytes(u.quota_bytes) : '/ 不限');
+  const bar = field('.usage');
+  bar.hidden = !u.quota_bytes;
+  if (u.quota_bytes) {
+    const ratio = Math.min(1,Math.max(0,used/u.quota_bytes));
+    bar.firstElementChild.style.transform = 'scaleX(' + ratio + ')';
+    bar.classList.toggle('full',ratio === 1);
+  }
+  traffic(node,{up:u.used_up,down:u.used_down},animate);
+  put(field('.expires'),u.expires_at || '长期有效');
+  const last = field('.last');
+  put(last,online ? '当前在线' : seen(u.last_seen));
+  last.title = u.last_seen ? when(u.last_seen) : '';
+  const toggle = field('[data-act=toggle]');
+  put(toggle,u.enabled?'停用':'启用');
+  toggle.classList.toggle('enable',!u.enabled);
+  reconcile(field('.devices'),rec.devices,u.devices || [],d=>d.id,()=>makeDevice(rec),updateDevice,!animate);
+}
+function filter(only) {
+  onlineOnly = only;
+  $('online').setAttribute('aria-pressed',String(only));
+  $('all').setAttribute('aria-pressed',String(!only));
+  for (const {node,data} of rows.values()) {
+    // A keyboard user may still be operating a row that just went offline.
+    node.hidden = only && !data.online && !node.contains(document.activeElement);
+  }
+  $('empty').hidden = state.users.some(u=>!only || u.online);
+  put($('empty'),only?'暂时没有用户在线。':'还没有用户，点「添加用户」创建第一个账号。');
+}
+$('online').onclick = () => filter(true);
+$('all').onclick = () => filter(false);
+function render(next) {
+  const initial = !state, s = next.server, users = next.users || [];
+  const onlineCount = users.filter(u=>u.online).length;
+  if (!initial) {
+    const changes = [];
+    for (const u of users) {
+      const old = rows.get(u.username)?.data;
+      if (!old) changes.push('新增用户 '+u.username);
+      else if (old.online !== u.online) changes.push(u.username+(u.online?' 在线 '+u.online+' 台':' 已离线'));
+    }
+    if (changes.length) put($('changes'),changes.join('，'));
+  }
+  state = {server:s, users};
+  put($('serverVersion'),'v'+s.version+' · '+s.released+' 发布');
+  put($('adminName'),s.admin_user);
+  $('health').classList.toggle('danger',!s.hysteria_ok && !!s.hysteria_err);
+  put($('hyText'),s.hysteria_ok?'服务正常':s.hysteria_err?'服务无响应':'正在启动');
+  $('serviceErr').hidden = s.hysteria_ok || !s.hysteria_err;
+  put($('serviceErr'),s.hysteria_ok?'':s.hysteria_err);
+  put($('address'),s.public_host+':'+s.public_port);
+  number($('people'),onlineCount,!initial);
+  number($('count'),'/ '+users.length+' 人',!initial);
+  number($('devices'),s.online_total,!initial);
+  $('package').hidden = !s.client;
+  put($('packageMeta'),s.client ? 'v'+s.client.version+' · '+bytes(s.client.size)+'\n'+s.client.released+' 发布' : '暂未发布客户端');
+  const list = initial ? [...users].sort((a,b)=>Number(!!b.online)-Number(!!a.online)) : users;
+  reconcile($('rows'),rows,list,u=>u.username,makeUser,updateUser,initial);
+  filter(onlineOnly);
+}
+async function act(button,username,suffix,body,message) {
+  if (button.dataset.pending) return;
+  button.dataset.pending = '1';
+  button.setAttribute('aria-busy','true');
+  try {
+    await api('POST',pathFor(username)+suffix,body);
+    notify(message); await refresh(true);
+  } catch (err) { handleError(err); }
+  finally { delete button.dataset.pending; button.removeAttribute('aria-busy'); }
+}
+function randomPass() {
+  const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint32Array(10)),n=>chars[n%chars.length]).join('');
+}
+function openUser(u) {
+  editing = u?.username;
+  put($('userTitle'),u?'编辑用户 '+u.username:'添加用户');
+  $('fName').disabled = !!u;
+  $('fName').value = u?.username || '';
+  $('fPass').value = u ? u.password : randomPass();
+  $('fNote').value = u?.note || '';
+  $('fQuota').value = u ? u.quota_bytes / 2**30 : 0;
+  $('fDev').value = u?.max_devices || 0;
+  $('fExp').value = u?.expires_at || '';
+  put($('userErr'),'');
+  show($('userDlg'),u?$('fNote'):$('fName'));
+}
+function openInfo(u) {
+  put($('iUser'),u.username); put($('iPass'),u.password); put($('iLink'),u.link);
+  $('advanced').open = false;
+  $('manual').hidden = true;
+  put($('copyStatus'),'');
+  show($('infoDlg'));
+}
+$('infoDlg').addEventListener('close', () => {
+  for (const name of ['iUser','iPass','iLink','manual']) put($(name),'');
 });
-
-$('pwForm').addEventListener('submit', async e => {
-  e.preventDefault(); $('pwErr').textContent = '';
-  try { await api('POST', '/api/password', { old: $('pOld').value, new: $('pNew').value }); $('pwDlg').close(); $('pwForm').reset(); toast('密码已修改'); }
-  catch (err) { $('pwErr').textContent = err.message; }
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.onclick = async () => {
+    const id = button.dataset.copy;
+    const value = id === 'both' ?
+      'Moneypower VPN\n用户名：'+$('iUser').textContent+'\n密码：'+$('iPass').textContent+
+      '\n解压后打开 Windows 客户端，输入用户名和密码，选择线路并点击「连接」，系统询问权限时点「是」。'
+      : $(id).textContent;
+    $('manual').hidden = true;
+    try {
+      await navigator.clipboard.writeText(value);
+      put($('copyStatus'),'已复制');
+    } catch {
+      if (!$('infoDlg').open) return;
+      // On plain HTTP the selection must live inside the active modal.
+      const node = $('manual');
+      put(node,value); node.hidden = false; node.focus();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = getSelection();
+      selection.removeAllRanges(); selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      node.hidden = copied;
+      put($('copyStatus'),copied?'已复制':'已选中，请按 Ctrl / ⌘ + C 或长按复制。');
+    }
+  };
+}
+async function historyFor(username) {
+  const ticket = ++histRequest;
+  await closeDialog($('moreDlg'));
+  put($('histTitle'),username+' 的连接记录');
+  $('histRows').replaceChildren();
+  $('histEmpty').hidden = false; put($('histEmpty'),'正在读取…');
+  show($('histDlg'));
+  try {
+    const {sessions} = await api('GET',pathFor(username)+'/sessions');
+    if (ticket !== histRequest || !$('histDlg').open) return;
+    $('histEmpty').hidden = !!sessions?.length;
+    put($('histEmpty'),'还没有连接记录。');
+    const headings = $('histDlg').querySelectorAll('th');
+    for (const item of sessions || []) {
+      const tr = $('histRows').insertRow();
+      [when(item.start),when(item.end),duration(new Date(item.end)-new Date(item.start)),item.ip || '未知',
+       '↑ '+bytes(item.up)+'  ↓ '+bytes(item.down)].forEach((value,i) => {
+        const cell = tr.insertCell(); cell.dataset.label = headings[i].textContent; put(cell,value);
+      });
+    }
+  } catch (err) { handleError(err,$('histEmpty')); }
+}
+async function askDanger(remove, username) {
+  await closeDialog($('moreDlg'));
+  put($('confirmTitle'),remove?'删除用户？':'清零流量？');
+  put($('confirmText'),remove ? '将删除「'+username+'」的账号，所有设备都会断开。此操作无法撤销。' :
+    '将把「'+username+'」已用的上传和下载流量清零。原来的用量无法恢复。');
+  put($('confirmErr'),'');
+  const button = $('confirmBtn');
+  put(button,remove?'确认删除':'确认清零');
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await api(remove?'DELETE':'POST',pathFor(username)+(remove?'':'/reset'),remove?undefined:{});
+      await closeDialog($('confirmDlg'));
+      notify(remove?'用户已删除':'流量已清零');
+      await refresh(true);
+    } catch (err) { handleError(err,$('confirmErr')); }
+    finally { button.disabled = false; }
+  };
+  show($('confirmDlg'));
+}
+function submit(formId,errorId,fn) {
+  const form = $(formId), button = form.querySelector('.primary');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    put($(errorId),'');
+    try { await fn(); }
+    catch (err) { handleError(err,$(errorId)); }
+    finally { button.disabled = false; }
+  };
+}
+submit('loginForm','loginErr',async () => {
+  await api('POST','/api/login',{username:$('lu').value,password:$('lp').value});
+  $('lp').value = '';
+  await refresh(true);
 });
-
+submit('userForm','userErr',async () => {
+  await api('POST',editing?pathFor(editing):'/api/users',{
+    username:$('fName').value.trim(),password:$('fPass').value,note:$('fNote').value.trim(),
+    quota_gb:Number($('fQuota').value)||0,max_devices:Number($('fDev').value)||0,expires_at:$('fExp').value
+  });
+  await closeDialog($('userDlg'));
+  notify('已保存'); await refresh(true);
+});
+submit('pwForm','pwErr',async () => {
+  await api('POST','/api/password',{old:$('pOld').value,new:$('pNew').value});
+  await closeDialog($('pwDlg')); $('pwForm').reset(); notify('管理员密码已修改');
+});
+$('pwBtn').onclick = () => {
+  put($('pwErr'),''); $('pwForm').reset(); show($('pwDlg'),$('pOld'));
+};
 $('addBtn').onclick = () => openUser(null);
 $('genBtn').onclick = () => { $('fPass').value = randomPass(); };
-$('pwBtn').onclick = () => { $('pwErr').textContent = ''; $('pwDlg').showModal(); };
-$('logoutBtn').onclick = async () => { try { await api('POST', '/api/logout', {}); } catch (e) {} showLogin(); };
+$('logout').onclick = async () => {
+  try { await api('POST','/api/logout',{}); showLogin(); }
+  catch (err) { handleError(err); }
+};
+$('histBtn').onclick = () => historyFor(selected);
+$('resetBtn').onclick = () => askDanger(false,selected);
+$('deleteBtn').onclick = () => askDanger(true,selected);
+// Shared inputs and read-only router instructions.
+const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+const valueOf = id => $(id).value.trim();
+const ipv4 = s => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split('.').every(n => Number(n) <= 255);
+function isIP(s) {
+  if (ipv4(s)) return true;
+  if (!s.includes(':') || !/^[a-fA-F0-9:.]+$/.test(s)) return false;
+  try { return !!new URL('http://['+s+']/').hostname; } catch { return false; }
+}
+function validDomain(s) {
+  return s.length <= 253 && s.includes('.') && !/^[.\d]+$/.test(s) &&
+    s.split('.').every(part => /^[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?$/u.test(part));
+}
+function validPort(s) { return /^\d+$/.test(s) && +s >= 1 && +s <= 65535; }
+function invalid(field,target,message) {
+  put(target,message);
+  const parent = field.closest('details');
+  if (parent) parent.open = true;
+  field.focus();
+  return false;
+}
+function makeRouter(id) {
+  const box = clone('routerBox'), note = query(box,'.copyNote');
+  $(id).append(box);
+  const fields = ['协议','外部端口','内部 IP','内部端口'].map(label => {
+    const row = clone('routeValue'), code = query(row,'code'), button = query(row,'button');
+    put(query(row,'dt'),label);
+    query(box,'dl').append(row);
+    button.setAttribute('aria-label','复制'+label);
+    button.onclick = async () => {
+      const text = code.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const range = document.createRange(), selection = getSelection();
+        range.selectNodeContents(code);
+        selection.removeAllRanges(); selection.addRange(range);
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch {}
+        if (!copied) return put(note,'已选中，请按 Ctrl / ⌘ + C 或长按复制。');
+        selection.removeAllRanges();
+      }
+      put(note,'已复制'+label+' · '+text);
+    };
+    return {code,button};
+  });
+  return (net,port) => {
+    put(note,'');
+    const p = validPort(port) ? String(Number(port)) : '';
+    ['UDP',p,net?.lan_ip,p].forEach((value,i) => {
+      put(fields[i].code,value || (i === 2 ? '未检测到，请查看本机局域网地址' : '请填写端口'));
+      fields[i].button.hidden = !value;
+    });
+    const gateway = net?.gateway || '', link = query(box,'a'), known = isIP(gateway);
+    link.hidden = !known;
+    link.nextElementSibling.hidden = known;
+    link.removeAttribute('href');
+    if (known) {
+      const url = 'http://' + (ipv4(gateway) ? gateway : '['+gateway+']');
+      link.href = url; put(link,url);
+    }
+  };
+}
+const setupRouter = makeRouter('setupRouter'), settingsRouter = makeRouter('settingsRouter');
+function tokenBox(id,hostId) {
+  const box = clone('tokenBox'), input = query(box,'input'), check = query(box,'.check');
+  const reveal = query(box,'.reveal'), result = query(box,'.checkResult');
+  const firstRun = hostId === 'domain';
+  let request = 0;
+  $(id).append(box);
+  input.id = id+'Token';
+  query(box,'label').htmlFor = input.id;
+  function visible(on) {
+    input.type = on ? 'text' : 'password';
+    reveal.setAttribute('aria-label',on ? '隐藏 Token' : '显示 Token');
+    query(reveal,'use').setAttribute('href',on ? '#hide' : '#eye');
+  }
+  function resetCheck() {
+    request++;
+    check.removeAttribute('aria-busy');
+    put(result,''); result.classList.remove('error');
+  }
+  function reset(saved = false) {
+    resetCheck(); visible(false);
+    input.value = '';
+    box.classList.toggle('withSaved',saved);
+    input.disabled = input.hidden = query(box,'.secretField').hidden = saved;
+    query(box,'label').hidden = saved;
+    check.hidden = !firstRun && tokenAction === 'clear';
+    box.hidden = check.hidden;
+  }
+  reveal.onclick = () => visible(input.type === 'password');
+  input.oninput = $(hostId).oninput = resetCheck;
+  check.onclick = async () => {
+    if (check.hasAttribute('aria-busy')) return;
+    const host = valueOf(hostId), token = input.hidden ? '' : input.value.trim();
+    result.classList.add('error');
+    if (!validDomain(host)) return invalid($(hostId),result,'请填写域名，例如 vpn.example.com。');
+    if (!token && !input.hidden) return invalid(input,result,'请先粘贴 API Token。');
+    const ticket = ++request;
+    result.classList.remove('error');
+    check.setAttribute('aria-busy','true'); put(result,'正在检查…');
+    try {
+      const data = await api('POST','/api/cloudflare/check',{host,token});
+      if (request === ticket) put(result,data.message);
+    } catch (err) {
+      if (request !== ticket) return;
+      result.classList.add('error');
+      if (firstRun) put(result,err.message);
+      else handleError(err,result);
+    } finally { if (request === ticket) check.removeAttribute('aria-busy'); }
+  };
+  return {input,reset,resetCheck};
+}
+const setupCloud = tokenBox('setupCloud','domain'), settingsCloud = tokenBox('settingsCloud','host');
 
-document.addEventListener('click', async e => {
-  const t = e.target;
-  if (t.matches('[data-close]')) t.closest('dialog').close();
-  if (t.matches('[data-copy]')) {
-    const text = $(t.dataset.copy).textContent;
-    try { await navigator.clipboard.writeText(text); toast('已复制'); }
-    catch (err) {  // 面板走的是 http，部分浏览器不给剪贴板权限，退回到选中文本让用户自己复制
-      const r = document.createRange(); r.selectNodeContents($(t.dataset.copy));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('已选中，请按 Ctrl/⌘+C 复制');
+// Only GET /api/setup may decide which entry screen to show.
+let step = 1, setupNet, submitting = false;
+async function start() {
+  $('retryStart').hidden = true;
+  put($('load'),'正在读取服务状态…');
+  try {
+    const data = await api('GET','/api/setup');
+    if (!data.needed) return refresh();
+    $('load').hidden = true;
+    if (!data.local) { $('localOnly').hidden = false; return; }
+    setupNet = data.network || {};
+    $('setupIP').value = setupNet.public_ip || '';
+    $('ipMissing').hidden = !!setupNet.public_ip;
+    $('setup').hidden = false;
+    document.title = '首次设置 · Moneypower VPN';
+    setStep(1);
+  } catch (err) {
+    put($('load'),err.message);
+    $('retryStart').hidden = false;
+  }
+}
+$('retryStart').onclick = start;
+function setStep(n) {
+  step = n;
+  for (const [i,item] of [...$('steps').children].entries()) {
+    $('step'+(i+1)).hidden = i+1 !== n;
+    item.classList.toggle('done',i+1 < n);
+    if (i+1 === n) item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  }
+  $('back').hidden = n === 1;
+  put($('next'),n === 3 ? '完成设置' : '下一步');
+  put($('setupErr'),'');
+  if (n === 3) {
+    const port = valueOf('setupPort');
+    put($('routeIntro'),'只要把外面的 UDP '+Number(port)+' 转到这台电脑。请在路由器里按下表填写。');
+    setupRouter(setupNet,port);
+  }
+  const page = $('step'+n);
+  window.scrollTo(0,0);
+  query(page,'h2').focus({preventScroll:true});
+  appear(page);
+}
+$('back').onclick = () => { if (!submitting) setStep(step-1); };
+query($('setupForm'),'.modes').onchange = () => {
+  $('domainFields').hidden = $('ipMode').checked;
+  $('ipFields').hidden = !$('ipMode').checked;
+  put($('setupErr'),'');
+};
+$('setupForm').oninput = () => put($('setupErr'),'');
+function validateSetup() {
+  const fail = (id,msg) => invalid($(id),$('setupErr'),msg);
+  if (step === 1) {
+    if (!valueOf('setupName')) return fail('setupName','请填写用户名。');
+    if ([...$('setupPassword').value].length < 8) return fail('setupPassword','密码至少需要 8 位。');
+    if ($('setupRepeat').value !== $('setupPassword').value) return fail('setupRepeat','两次输入的密码不一样，请再输一遍。');
+  }
+  if (step === 2) {
+    if ($('ipMode').checked) {
+      if (!isIP(valueOf('setupIP'))) return fail('setupIP','请填写正确的公网 IP。');
+    } else if (!validDomain(valueOf('domain'))) return fail('domain','请填写域名，例如 vpn.example.com。');
+    if (!validPort(valueOf('setupPort'))) return fail('setupPort','端口请填 1 到 65535 之间的整数。');
+  }
+  return true;
+}
+$('setupForm').onsubmit = async event => {
+  event.preventDefault();
+  if (submitting || !validateSetup()) return;
+  if (step < 3) return setStep(step+1);
+  const account = {username:valueOf('setupName'), password:$('setupPassword').value};
+  const ip = $('ipMode').checked, token = ip ? '' : setupCloud.input.value.trim();
+  submitting = true;
+  $('back').disabled = $('next').disabled = true;
+  put($('setupErr'),''); put($('next'),'正在保存…');
+  try {
+    await api('POST','/api/setup',{...account,public_host:valueOf(ip ? 'setupIP' : 'domain'),
+      public_port:Number(valueOf('setupPort')),lan_access:$('setupLan').checked,cloudflare:{token,auto:!!token}});
+  } catch (err) {
+    submitting = false;
+    $('back').disabled = $('next').disabled = false;
+    put($('next'),'完成设置'); put($('setupErr'),err.message);
+    return;
+  }
+  $('setupForm').hidden = true;
+  $('setupWait').hidden = false; $('setupWait').focus();
+  setupCloud.reset(); $('setupForm').reset();
+  $('lu').value = account.username;
+  const end = Date.now()+30000;
+  while (Date.now() < end) {
+    const before = Date.now();
+    try {
+      await api('POST','/api/login',account,Math.max(1,Math.min(1000,end-before)));
+      await refresh(true);
+      return;
+    } catch {
+      await pause(Math.max(0,Math.min(end-Date.now(),1000-(Date.now()-before))));
     }
   }
-});
+  showLogin('首次设置已保存。自动登录超时，请手动登录。');
+};
 
-refresh().then(() => { if (!state) showLogin(); });
+// Background reads only touch status text. Never refill an open form.
+const settingsDlg = $('settingsDlg');
+let original, tokenAction = '', autoPreference = false, saving = false, settingsRead = 0, reading = false;
+function updateCloudStatus(cf) {
+  const error = cf.state === 'error';
+  if (!error && document.activeElement === $('cfAlert')) $('settingsBtn').focus({preventScroll:true});
+  $('cfAlert').hidden = !error;
+  const labels = {off:'已关闭',pending:'等待更新',ok:'正常',error:'更新失败'};
+  put($('cfState'),labels[cf.state] || '未知');
+  $('cfState').className = error ? 'danger' : cf.state === 'ok' ? 'online' : 'muted';
+  put($('cfMessage'),cf.message || (error ? '请检查域名和 Token。' : ''));
+  $('cfMessage').className = error ? 'danger' : 'muted';
+  put($('cfLast'),'上次检查　'+(cf.checked_at ? when(cf.checked_at) : '尚未检查')+
+    (cf.dns_ip ? '　当前指向 '+cf.dns_ip : ''));
+}
+async function readSettings(open = false) {
+  if (saving || (!open && reading)) return;
+  const ticket = ++settingsRead;
+  reading = true;
+  try {
+    const data = await api('GET','/api/settings');
+    if (ticket !== settingsRead) return;
+    updateCloudStatus(data.cloudflare);
+    if (!open || !settingsDlg.open) return;
+    original = data;
+    $('host').value = data.public_host;
+    $('port').value = data.public_port;
+    $('lan').checked = data.lan_access;
+    autoPreference = data.cloudflare.auto;
+    put($('detectedIP'),'检测到的公网 IP　'+(data.network?.public_ip || '未检测到'));
+    put($('settingsErr'),'');
+    tokenMode('');
+    $('settingsWait').hidden = true;
+    $('settingsForm').hidden = false;
+  } catch (err) {
+    if (ticket !== settingsRead) return;
+    if (err.unauthorized) showLogin('登录已过期，请重新登录。');
+    else if (open) put($('settingsWait'),err.message+' 请关闭设置后重试。');
+  } finally { if (ticket === settingsRead) reading = false; }
+}
+function openSettings() {
+  if (settingsDlg.open || saving) return;
+  $('settingsForm').hidden = true;
+  $('settingsWait').hidden = false;
+  put($('settingsWait'),'正在读取设置…');
+  show(settingsDlg,$('settingsTitle'));
+  readSettings(true);
+}
+$('settingsBtn').onclick = $('cfAlert').onclick = openSettings;
+settingsDlg.addEventListener('close',() => {
+  if (settingsDlg.open) return;
+  settingsCloud.reset(); original = null;
+  $('settingsForm').reset();
+});
+function addressChanged() {
+  if (!original) return;
+  $('changedAddress').hidden = valueOf('host') === original.public_host && Number(valueOf('port')) === original.public_port;
+  settingsRouter(original.network,valueOf('port'));
+  const ip = isIP(valueOf('host'));
+  $('cfHint').hidden = !ip;
+  $('cfAuto').disabled = ip || tokenAction === 'clear';
+  $('cfAuto').checked = !$('cfAuto').disabled && autoPreference;
+}
+$('cfAuto').onchange = () => { autoPreference = $('cfAuto').checked; };
+$('host').addEventListener('input',addressChanged);
+$('port').oninput = addressChanged;
+$('settingsForm').oninput = () => put($('settingsErr'),'');
+function tokenMode(mode) {
+  const saved = original.cloudflare.has_token;
+  tokenAction = mode;
+  $('savedToken').hidden = !saved;
+  put($('tokenState'),mode === 'clear' ? '保存后会删除 Token 并关闭更新' : mode === 'replace' ? '更换已保存的 Token' : 'Token 已保存');
+  $('replaceToken').hidden = $('clearToken').hidden = !!mode;
+  $('undoToken').hidden = !mode;
+  settingsCloud.reset(saved && !mode);
+  put($('settingsErr'),'');
+  addressChanged();
+}
+$('replaceToken').onclick = () => { tokenMode('replace'); settingsCloud.input.focus(); };
+$('clearToken').onclick = () => { tokenMode('clear'); $('undoToken').focus(); };
+$('undoToken').onclick = () => { tokenMode(''); $('replaceToken').focus(); };
+function settingsPatch() {
+  const host = valueOf('host'), port = valueOf('port'), cf = original.cloudflare;
+  const fail = (field,msg) => invalid(field,$('settingsErr'),msg);
+  if (!isIP(host) && !validDomain(host)) return fail($('host'),'请填写域名或公网 IP。');
+  if (!validPort(port)) return fail($('port'),'端口请填 1 到 65535 之间的整数。');
+  const patch = {}, cloud = {}, token = settingsCloud.input.hidden ? '' : settingsCloud.input.value.trim();
+  if (host !== original.public_host) patch.public_host = host;
+  if (Number(port) !== original.public_port) patch.public_port = Number(port);
+  if ($('lan').checked !== original.lan_access) patch.lan_access = $('lan').checked;
+  if (tokenAction === 'clear') cloud.clear_token = true;
+  else if (token) cloud.token = token;
+  else if (tokenAction === 'replace' || ($('cfAuto').checked && !cf.has_token)) {
+    return fail(settingsCloud.input,'请先粘贴 API Token。');
+  }
+  if ($('cfAuto').checked !== cf.auto) cloud.auto = $('cfAuto').checked;
+  if (Object.keys(cloud).length) patch.cloudflare = cloud;
+  return patch;
+}
+function suspendPolling() {
+  saving = true;
+  clearInterval(timer); timer = null;
+  version++; settingsRead++;
+  loading = reading = false;
+  pendingPaint = null;
+  settingsCloud.resetCheck();
+  put($('network'),'');
+  $('settingsFields').disabled = true;
+  settingsDlg.querySelectorAll('button').forEach(b => b.disabled = true);
+  put($('saveSettings'),'正在保存…');
+}
+function unlockSettings() {
+  saving = false;
+  $('settingsFields').disabled = false;
+  settingsDlg.querySelectorAll('button').forEach(b => b.disabled = false);
+  put($('saveSettings'),'保存');
+}
+async function waitForRestart() {
+  $('settingsForm').hidden = true;
+  put($('settingsWait'),'正在应用设置…');
+  $('settingsWait').hidden = false;
+  $('settingsWait').focus();
+  while (saving) {
+    await pause(1000);
+    try {
+      const next = await api('GET','/api/state',undefined,3000);
+      if (!next.server) continue;
+      render(next);
+      return;
+    } catch (err) {
+      if (err.unauthorized) throw err;
+    }
+  }
+}
+$('settingsForm').onsubmit = async event => {
+  event.preventDefault();
+  if (saving || !original) return;
+  const patch = settingsPatch();
+  if (!patch) return;
+  if (!Object.keys(patch).length) return closeDialog(settingsDlg);
+  suspendPolling();
+  let restarted = false;
+  try {
+    const data = await api('POST','/api/settings',patch);
+    restarted = data.restarting;
+    if (restarted) await waitForRestart();
+    unlockSettings();
+    await closeDialog(settingsDlg);
+    notify('设置已保存');
+    if (restarted) {
+      timer = setInterval(refresh,5000);
+      readSettings();
+    } else await refresh(true);
+  } catch (err) {
+    unlockSettings();
+    handleError(err,$('settingsErr'));
+    if (!err.unauthorized && !timer) timer = setInterval(refresh,5000);
+  }
+};
+start();
 </script>
 </body>
 </html>

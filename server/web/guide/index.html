@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moneypower VPN 服务端设置教程</title>
+<style>
+  :root {
+    color-scheme:light dark;
+    --paper:#f8f9f5; --surface:#fff; --ink:#132f2e; --muted:#526762; --line:#d6dfda;
+    --accent:#086557; --soft:#e6f2eb; --caution:#864106; --warm:#fff0dd; --focus:#117e72;
+    --sky:#e0f0ec; --haze:#fff2d8; --sun:#f98250; --cloud:#fff9e8; --far:#d6d6b9;
+    --snow:#fff6df; --mount:#87ada2; --ridge:#56877f; --middle:#66998a; --hill:#397d70;
+    --foam:#f9e3b8; --lake:#58ad9e; --wood:#185e54; --near:#093e39;
+  }
+  @media(prefers-color-scheme:dark) {
+    :root {
+      --paper:#102120; --surface:#172d2b; --ink:#edf4ed; --muted:#abc0b9; --line:#36514d;
+      --accent:#8ee5c7; --soft:#1b3b35; --caution:#ffc282; --warm:#3e3022; --focus:#82e8cb;
+      --sky:#102928; --haze:#294541; --sun:#ff9867; --cloud:#425955; --far:#476761;
+      --snow:#b9cec0; --mount:#577971; --ridge:#355b57; --middle:#2b5451; --hill:#1e4644;
+      --foam:#c3ad85; --lake:#2e736c; --wood:#113b39; --near:#071e20;
+    }
+  }
+  * { box-sizing:border-box }
+  html { scroll-padding-top:24px }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif; overflow-wrap:anywhere }
+  a { color:var(--accent); text-underline-offset:4px }
+  a:hover { text-decoration-thickness:2px }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:4px }
+  header { background:var(--surface); border-bottom:1px solid var(--line) }
+  .wrap { width:min(1080px,92%); margin-inline:auto }
+  .bar,.brand,.chapter,footer,.banner .wrap { display:flex; align-items:center }
+  .bar,footer { min-height:68px; justify-content:space-between; font-size:14px }
+  .brand { gap:10px; font-size:18px; font-weight:700; letter-spacing:-.55px }
+  .brand svg { width:34px; height:34px }
+  .bar a,nav a { text-decoration:none }
+  .bar a:hover { text-decoration:underline }
+  .banner { position:relative; isolation:isolate; background:var(--sky); overflow:hidden }
+  .banner .wrap { min-height:182px }
+  .scene { position:absolute; width:900px; height:216px; bottom:0; right:0; z-index:-1; mask-image:linear-gradient(to right,transparent 4%,#0003 38%,#000 69%) }
+  h1,h2,h3,p,figure,dl,dd { margin:0 }
+  h1,h2,h3 { line-height:1.4; text-wrap:balance }
+  h1 { font-size:clamp(26px,3vw,34px); letter-spacing:-.6px; max-width:68% }
+  .layout { display:grid; grid-template-columns:224px minmax(0,750px); gap:clamp(34px,6vw,84px); align-items:start; padding-top:44px }
+  nav { position:sticky; top:30px; border-right:1px solid var(--line); padding:0 20px 8px 0; font-size:15px }
+  nav h2 { font-size:16px; margin:0 0 14px 12px }
+  nav a { display:flex; align-items:center; gap:12px; padding:9px 12px; margin-block:3px; border-radius:7px; color:var(--muted) }
+  nav span,.chapter span { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--accent) }
+  nav a:hover,nav a[aria-current] { color:var(--accent); background:var(--soft) }
+  nav a[aria-current] { font-weight:650 }
+  main { min-width:0 }
+  section { padding-bottom:48px }
+  section + section { padding-top:44px; border-top:1px solid var(--line) }
+  .chapter { gap:13px; margin-bottom:18px }
+  .chapter span { padding:3px 9px; border-radius:6px; background:var(--soft); flex:none }
+  h2 { font-size:24px }
+  h3 { font-size:18px; margin:28px 0 10px }
+  p + p,li + li { margin-top:9px }
+  ol,ul { margin:12px 0 18px; padding-left:1.55em }
+  li { padding-left:4px }
+  li::marker { color:var(--accent); font-weight:650 }
+  strong { font-weight:650 }
+  .note,.safe { margin:18px 0; padding:15px 18px; border-left:3px solid currentColor; border-radius:0 8px 8px 0; font-size:15px; color:var(--caution); background:var(--warm) }
+  .safe { color:var(--accent); background:var(--soft) }
+  section > :last-child { margin-bottom:0 }
+  figure { margin:20px 0; border:1px solid var(--line); border-radius:11px; overflow:hidden; background:var(--surface) }
+  figure a { display:block; position:relative; cursor:zoom-in }
+  figure a:focus-visible { outline-offset:-4px }
+  figure a::after { content:"放大查看 ↗"; position:absolute; top:3.8%; right:12%; font-size:12px; line-height:1.5; color:#345c55; background:#fff; border:1px solid #d3dfda; border-radius:5px; padding:1px 7px }
+  figure img { display:block; width:100%; height:auto }
+  .numbers { display:grid; grid-template-columns:.8fr 1fr 1.6fr 1fr 1.35fr; padding:16px 0; border:1px solid var(--line); border-radius:9px; background:var(--surface) }
+  .numbers div { padding-inline:12px; text-align:center }
+  .numbers div + div { border-left:1px solid var(--line) }
+  dt,.small { color:var(--muted); font-size:14px }
+  dd { font-weight:650; font-size:15px }
+  .small { margin-top:9px }
+  table { width:100%; border-collapse:collapse; margin:16px 0 0; font-size:14px; line-height:1.65; background:var(--surface) }
+  td,th { border-bottom:1px solid var(--line); padding:12px; text-align:left; vertical-align:top }
+  th { font-weight:600 }
+  thead { color:var(--accent); background:var(--soft) }
+  thead th:first-child { width:19% }
+  thead th:nth-child(2) { width:28% }
+  footer { border-top:1px solid var(--line); color:var(--muted); padding-block:12px }
+  @media(max-width:950px) {
+    .wrap { max-width:750px }
+    .layout { display:block; padding-top:24px }
+    nav { display:grid; grid-template-columns:repeat(3,1fr); position:static; padding:0 0 18px; margin-bottom:30px; border-right:0; border-bottom:1px solid var(--line) }
+    nav h2 { grid-column:1/-1; margin:0 0 6px }
+    nav a { padding:6px; gap:8px; margin:0 }
+    .scene { width:700px; height:168px; right:-50px; mask-image:linear-gradient(90deg,transparent 28%,#0003 58%,#000 78%) }
+    .banner .wrap { min-height:150px }
+    h1 { max-width:65% }
+  }
+  @media(max-width:660px) {
+    body { font-size:15px }
+    .wrap { width:90% }
+    .brand { font-size:16px; gap:7px }
+    .brand svg { width:29px; height:29px }
+    .bar { min-height:60px; font-size:13px }
+    h1 { max-width:75%; font-size:23px }
+    h1 span { display:block }
+    .scene { width:600px; height:144px; right:-88px; mask-image:linear-gradient(90deg,transparent 51%,#0002 65%,#000 83%) }
+    .banner .wrap { min-height:135px }
+    nav { grid-template-columns:1fr 1fr; font-size:14px; gap:3px }
+    nav a { padding:6px 2px; gap:6px }
+    .chapter { align-items:flex-start; gap:9px; margin-bottom:14px }
+    h2 { font-size:20px }
+    h3 { font-size:17px; margin-top:23px }
+    section { padding-bottom:30px }
+    section + section { padding-top:30px }
+    .numbers { display:block; padding:4px 14px }
+    .numbers div { display:flex; justify-content:space-between; padding:8px 0 }
+    .numbers div + div { border:0; border-top:1px solid var(--line) }
+    table,tbody,td,th,tr { display:block }
+    thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    tr { padding:12px 14px; border-bottom:1px solid var(--line) }
+    td,th { border:0; padding:2px 0 }
+    th { font-size:15px }
+    td::before { content:attr(data-label); display:inline-block; margin-right:8px; color:var(--muted); font-size:13px }
+    figure a::after { content:"放大 ↗"; font-size:10px; top:2.3%; padding:0 3px }
+    .note,.safe { padding:12px 14px }
+  }
+  @media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto!important } }
+  @media print {
+    header,nav,footer,.scene,figure a::after { display:none }
+    body { color:#132f2e; background:white; font-size:12pt }
+    .layout { display:block; padding-top:0 }
+    .banner .wrap { min-height:90px }
+    figure,tr,.note,.safe,h3 { break-inside:avoid }
+    h3,.chapter { break-after:avoid }
+  }
+</style>
+</head>
+<body id="top">
+<header><div class="bar wrap">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#0b4741"/>
+  <circle cx="43" cy="17" r="7" fill="#ff8957"/>
+  <path fill="#fffbeb" d="M5 49 23 13l11 22 7-12 18 26H48l-7-10-8 13-10-21-9 18Z"/>
+</svg> Moneypower VPN</div>
+  <a href="/">返回管理面板</a>
+</div></header>
+<div class="banner">
+  <svg class="scene" viewBox="-520 0 1000 240" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wide-air" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/><stop offset=".69" stop-color="var(--haze)"/>
+    </linearGradient>
+    <linearGradient id="wide-water" x2=".2" y2="1">
+      <stop stop-color="var(--foam)"/><stop offset="1" stop-color="var(--lake)"/>
+    </linearGradient>
+    <path id="wide-pine" d="M0 0-2 9l1.2-.7L-4 15l2-.6-3.5 6.3 3.1-.8-4.3 7.5 3.6-1.1-5.3 7.3 4.6-.8-6 8.5 8.7-2.1V45h2.2v-5.8l8.7 2.1-5.8-8.5 4.2.9-5.3-7.6 3.7 1.2-4.5-7.7 3.5 1.2L2 14.3l2 .6-3.1-6.7L2 9Z"/>
+    <g id="wide-grove">
+      <use href="#wide-pine" transform="translate(0 11) scale(.7)"/><use href="#wide-pine" transform="translate(7 4) scale(.93)"/>
+      <use href="#wide-pine" transform="translate(15 18) scale(.56)"/><use href="#wide-pine" transform="translate(21 9) scale(.8)"/>
+      <use href="#wide-pine" transform="translate(29 0)"/><use href="#wide-pine" transform="translate(38 13) scale(.7)"/>
+      <use href="#wide-pine" transform="translate(44 12) scale(.71)"/>
+    </g>
+    <g id="wide-forest">
+      <use href="#wide-grove"/><use href="#wide-grove" transform="translate(48 7) scale(.85)"/>
+      <use href="#wide-grove" transform="translate(85 -4) scale(1.1)"/><use href="#wide-grove" transform="translate(132 12) scale(.72)"/>
+    </g>
+  </defs>
+  <path fill="url(#wide-air)" d="M-580-120H610V240H-580Z"/>
+  <circle class="sun" fill="var(--sun)" cx="363" cy="94" r="39"/>
+  <g fill="var(--cloud)">
+    <path d="M240 94h28l14-3h32l12 2h16l23 3H240ZM376 62h16l13-3 18 1 12 3h53v2H365ZM-180 153H35l42 2H-120Z"/>
+    <path d="M294 106h60l15 2h-87ZM146 132h81l15 2h-73Z"/>
+  </g>
+  <g fill="none" stroke="var(--ridge)" stroke-width="1.6" stroke-linecap="round">
+    <path d="M255 75q6-1 9 3 3-6 9-7M232 86q4-1 6 2 2-4 6-5M277 85q3-1 5 2 1-3 5-4"/>
+  </g>
+  <!-- Distant ranges and sunlit faces -->
+  <path fill="var(--far)" d="M-550 205-399 196-311 187-269 192-237 188-164 186-70 165-4 169 28 164 51 169 76 166 106 173 139 163 159 166 193 153 216 154 240 140 254 145 281 124 306 136 372 112 400 116 428 98 459 109 509 86 600 77V240H-550Z"/>
+  <path fill="var(--mount)" d="m104 193 59-20 21-3 22-13 9 2 27-18 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13 16 6 20-12 19 6 16-11 18 8 43-19 55 31 35 64Z"/>
+  <path fill="var(--snow)" d="m205 158 37-17 11 1 38-38 8-1 7-9 15 11 7 10 11 5 13 13-19-8-8 2-16-15 4 15-15-13-10 14 3-11-14 12-2 9-15 5-12 10-6-6Z"/>
+  <path fill="var(--ridge)" d="m306 94 15 11 7 10 11 5 13 13 17 5 25-15 14 9 14-10 13-9 14 7 39-11v86l-292 1 55-22 14-16 22-11 20-28-5 18 12-7-5 10 13-5-3-11 14 9-11-16 8 4-11-10Z"/>
+  <path fill="var(--mount)" d="m306 94 13 17 7 2-7-8ZM254 171l30-12 18-19-12 21 15-7 11-13-4 11 13-6-3-4 22 6 13-4 12 2-34 11-11 10-48 7Z"/>
+  <path fill="var(--middle)" d="M-490 224-250 202-191 204-157 195-83 189-17 178 7 179 26 175 73 180 89 178 109 180 156 173 182 175 204 171 234 178 273 171 295 172 331 157 357 155 378 142 400 144 421 136 431 137 473 114 562 121V240H-490Z"/>
+  <path fill="url(#wide-water)" d="M-438 195 81 190 246 183 451 187 534 240H-438Z"/>
+  <path fill="var(--foam)" d="m168 201 76-1 9 1-38 1ZM266 192l37-1-4 1-19 1ZM190 211l98-2-23 2h-26l-29 2ZM238 221l48-2-7 2-76 2ZM310 204l35-2-13 2ZM116 198l42-1-13 1Z"/>
+  <g fill="var(--hill)">
+    <path d="M-512 223-358 220-211 206-80 179-4 171 30 177 60 181 107 184 158 192 219 195 158 198-159 233-404 240ZM279 184l39-5 17-5 42-4 38-18 28-4 52-19 47-23v96l-157-10Z"/>
+    <use href="#wide-forest" transform="translate(-12 166) scale(.32)"/><use href="#wide-forest" transform="translate(38 173) scale(.23)"/><use href="#wide-forest" transform="translate(75 177) scale(.22)"/><use href="#wide-forest" transform="translate(110 182) scale(.2)"/>
+    <use href="#wide-forest" transform="translate(309 171) scale(.19)"/><use href="#wide-forest" transform="translate(337 161) scale(.29)"/><use href="#wide-forest" transform="translate(379 146) scale(.38)"/>
+  </g>
+  <g fill="var(--wood)">
+    <path d="M-509 240-335 235-203 232-78 190 0 175 21 181 42 189 88 191 107 197 169 204 211 206 125 211 72 225ZM306 199l42-8 36-1 21-7 52-13 53-33v86l-60-10-47-9Z"/>
+    <use href="#wide-forest" transform="translate(-73 165) scale(.78)"/><use href="#wide-forest" transform="translate(5 172) scale(.52)"/>
+    <use href="#wide-forest" transform="translate(78 182) scale(.41)"/><use href="#wide-grove" transform="translate(139 193) scale(.25)"/>
+    <use href="#wide-forest" transform="translate(328 179) scale(.37)"/><use href="#wide-forest" transform="translate(378 163) scale(.57)"/>
+    <use href="#wide-forest" transform="translate(412 140) scale(.83)"/>
+  </g>
+  <g fill="var(--near)">
+    <path d="M-580 240-244 236-130 220-14 188 46 202 102 214 161 216 205 222 160 227l-32 2 66 4 51 7ZM249 240l56-11 25-2 30-12 32-4 46-21 44-16 111-33v99Z"/>
+    <use href="#wide-forest" transform="translate(-99 170) scale(1.1)"/><use href="#wide-forest" transform="translate(-5 170) scale(1.03)"/>
+    <use href="#wide-grove" transform="translate(117 199) scale(.43)"/><use href="#wide-pine" transform="translate(22 165) scale(1.25)"/>
+    <use href="#wide-grove" transform="translate(325 201) scale(.5)"/><use href="#wide-grove" transform="translate(347 182) scale(.85)"/>
+    <use href="#wide-forest" transform="translate(384 155) scale(1.3)"/><use href="#wide-pine" transform="translate(432 115) scale(2.15)"/>
+    <use href="#wide-pine" transform="translate(469 81) scale(2.84)"/><use href="#wide-pine" transform="translate(453 131) scale(1.86)"/>
+  </g></svg>
+  <div class="wrap"><h1>Moneypower VPN <span>服务端设置教程</span></h1></div>
+</div>
+<div class="layout wrap">
+  <nav aria-label="教程目录" id="contents">
+    <h2>目录</h2>
+    <a href="#overview"><span>01</span>先看懂三件事</a>
+    <a href="#router"><span>02</span>路由器转发</a>
+    <a href="#cloudflare-dns"><span>03</span>手动添加记录</a>
+    <a href="#cloudflare-token"><span>04</span>获取 API Token</a>
+    <a href="#computer"><span>05</span>服务端电脑</a>
+    <a href="#trouble"><span>06</span>朋友连不上</a>
+  </nav>
+  <main>
+    <section id="overview">
+      <div class="chapter"><span>01</span><h2>先看懂三件事</h2></div>
+      <p>朋友的电脑通过互联网连到你的路由器，再经过装了服务端的电脑访问互联网。</p>
+      <ol>
+        <li>装好服务端，让这台电脑一直开着。</li>
+        <li>让路由器把外面的 <strong>UDP 443</strong> 转给这台电脑。</li>
+        <li>告诉朋友往哪连。推荐用域名，也可以直接用公网 IP。</li>
+      </ol>
+      <figure><a href="img/overview.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　朋友经互联网和路由器连到常开的服务端电脑，再访问互联网"><img src="img/overview.svg" width="960" height="410" alt="朋友经互联网和路由器连到常开的服务端电脑，再访问互联网"></a></figure>
+      <p><strong>开始前</strong>，确认你能登录路由器的管理页面。如果用域名，还需要一个已接入 Cloudflare 的域名。</p>
+      <aside class="safe">
+        <p>连上来的人只能经过这台电脑访问互联网。服务端会拒绝他们访问这台电脑本身、局域网里的其他设备和路由器。</p>
+        <p><strong>只开放 UDP 443。不要把管理面板的 28080 端口转发到外面。</strong></p>
+      </aside>
+    </section>
+    <section id="router">
+      <div class="chapter"><span>02</span><h2>路由器：转发 UDP 443</h2></div>
+      <dl class="numbers">
+        <div><dt>协议</dt><dd>UDP</dd></div><div><dt>外部端口</dt><dd>443</dd></div>
+        <div><dt>内部 IP</dt><dd>192.168.1.10</dd></div><div><dt>内部端口</dt><dd>443</dd></div>
+        <div><dt>来源</dt><dd>不限（Any）</dd></div>
+      </dl>
+      <p class="small">内部 IP 是服务端电脑的局域网地址。上面是示例，请以管理面板「设置」里显示的地址为准。</p>
+      <h3>第一步　固定局域网地址</h3>
+      <p>在路由器里给服务端电脑设置「DHCP 保留 / 静态地址 / IP 预留」。否则电脑重启后地址可能会变，转发就失效了。</p>
+      <h3>第二步　添加端口转发规则</h3>
+      <p>按下图填写。协议选 <strong>UDP</strong>，来源选「不限制」（Any / 全部）。找不到入口时，查看<a href="#brands">各品牌的菜单位置</a>。</p>
+      <figure><a href="img/router-forward.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　端口转发的五项填写示例，UDP 443 转到 192.168.1.10 的 443，来源不限"><img src="img/router-forward.svg" width="960" height="532" alt="端口转发的五项填写示例，UDP 443 转到 192.168.1.10 的 443，来源不限"></a></figure>
+      <h3 id="double-nat">第三步　确认前面没有第二层路由</h3>
+      <p>在路由器状态页找到「WAN IP / 互联网 IP」，和管理面板「设置」里显示的公网 IP 比较。</p>
+      <ul>
+        <li><strong>两个地址一样</strong>，就没问题。</li>
+        <li><strong>不一样，WAN IP 以 192.168.x、10.x 或 172.16–31.x 开头</strong>，说明前面还有一层路由，通常是运营商的光猫。把光猫设成「桥接 / IP Passthrough（直通）」。也可以在光猫上再做一次同样的转发，内部 IP 填路由器的 WAN IP。</li>
+        <li><strong>不一样，WAN IP 以 100.64–100.127 开头</strong>，说明运营商没有给你独立的公网 IP（CGNAT）。端口转发不会生效，需要打电话给运营商要公网 IP。</li>
+      </ul>
+      <figure><a href="img/double-nat.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　光猫和路由器都做路由有两层，光猫直通后只剩一层"><img src="img/double-nat.svg" width="960" height="486" alt="光猫和路由器都做路由有两层，光猫直通后只剩一层"></a></figure>
+      <h3 id="brands">各品牌在哪里设置</h3>
+      <p class="small">不同型号和固件的菜单名可能略有不同。找「端口转发 / Port Forwarding / Virtual Server / NAT」。</p>
+      <table aria-labelledby="brands">
+        <thead><tr><th scope="col">品牌</th><th scope="col">管理入口</th><th scope="col">位置</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">UniFi</th><td data-label="管理入口">unifi.ui.com 或网关地址</td><td data-label="位置">Settings → 搜索 “Port Forwarding” → Create（新建）</td></tr>
+          <tr><th scope="row">TP-Link</th><td data-label="管理入口">tplinkwifi.net 或 192.168.0.1</td><td data-label="位置">Advanced（高级）→ NAT Forwarding → Port Forwarding 或 Virtual Servers</td></tr>
+          <tr><th scope="row">ASUS 华硕</th><td data-label="管理入口">router.asus.com 或 192.168.50.1</td><td data-label="位置">WAN（外部网络）→ Virtual Server / Port Forwarding（端口转发）</td></tr>
+          <tr><th scope="row">Netgear 网件</th><td data-label="管理入口">routerlogin.net 或 192.168.1.1</td><td data-label="位置">Advanced → Advanced Setup → Port Forwarding / Port Triggering</td></tr>
+          <tr><th scope="row">eero</th><td data-label="管理入口">eero App</td><td data-label="位置">Settings → Advanced networking（老版本叫 Network settings）→ Reservations &amp; port forwarding</td></tr>
+          <tr><th scope="row">Google Nest Wifi</th><td data-label="管理入口">Google Home App</td><td data-label="位置">Wifi → Settings → Advanced Networking → Port management</td></tr>
+          <tr><th scope="row">Xfinity 光猫一体机</th><td data-label="管理入口">Xfinity App</td><td data-label="位置">WiFi → View WiFi equipment → Advanced Settings → Port forwarding</td></tr>
+          <tr><th scope="row">AT&amp;T 光猫</th><td data-label="管理入口">192.168.1.254</td><td data-label="位置">设直通：Firewall → IP Passthrough → Allocation Mode 选 Passthrough → Passthrough Mode 选 DHCPS-fixed，再选你路由器的 MAC 地址</td></tr>
+          <tr><th scope="row">其他品牌</th><td data-label="管理入口">路由器背面标签上的地址</td><td data-label="位置">找「端口转发 / 端口映射 / 虚拟服务器」</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section id="cloudflare-dns">
+      <div class="chapter"><span>03</span><h2>域名：在 Cloudflare 加一条记录</h2></div>
+      <p class="safe"><strong>只有不用自动更新时才需要手动添加。</strong>填好 Token 后，服务端会自动建好这条记录。想用自动更新，直接看<a href="#cloudflare-token">下一节</a>。</p>
+      <ol>
+        <li>登录 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">dash.cloudflare.com</a>，点进你的域名。</li>
+        <li>在左侧选 DNS → Records，点「Add record」。</li>
+        <li>Type 选 <strong>A</strong>，Name 填 <strong>vpn</strong>，IPv4 address 填你的公网 IP。</li>
+        <li>点一下 Proxy status 的橙色云朵，把它切换成灰色的 <strong>DNS only</strong>。</li>
+        <li>TTL 保持 Auto，点「Save」。</li>
+      </ol>
+      <p class="note"><strong>最容易漏的是第 4 步。</strong>开着代理时，Cloudflare 只转发网页流量，VPN 连不上。</p>
+      <figure><a href="img/cf-dns.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　添加 A 记录，名称 vpn，公网 IP 为 203.0.113.8，代理选灰色 DNS only，TTL 为 Auto"><img src="img/cf-dns.svg" width="960" height="540" alt="添加 A 记录，名称 vpn，公网 IP 为 203.0.113.8，代理选灰色 DNS only，TTL 为 Auto"></a></figure>
+    </section>
+    <section id="cloudflare-token">
+      <div class="chapter"><span>04</span><h2>域名：拿到 API Token，开启自动更新</h2></div>
+      <p>宽带的公网 IP 会变。给服务端一个只能改这个域名 DNS 的 Token，服务端发现 IP 变化后就会自动更新记录，朋友那边不用动。</p>
+      <ol>
+        <li>打开 <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">dash.cloudflare.com/profile/api-tokens</a>（右上角头像 → Settings → API credentials → API tokens），点「Create token」。</li>
+        <li>Token name 可以自己取，例如 <strong>moneypower-vpn</strong>。在 Policies 里点「Edit zone DNS」。</li>
+      </ol>
+      <figure><a href="img/cf-token-1.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　为 Token 命名并选择 Edit zone DNS 策略"><img src="img/cf-token-1.svg" width="960" height="520" alt="为 Token 命名并选择 Edit zone DNS 策略"></a></figure>
+      <ol start="3">
+        <li>点这条策略右边的铅笔图标。第一行的三个下拉框依次选 <strong>Include</strong>、<strong>Specific zone</strong> 和你自己的域名。</li>
+        <li>展开「DNS &amp; Zones」。DNS 一行的 Edit 已经勾好，再把 Zone 一行的 <strong>Read</strong> 勾上。其他都不要勾。</li>
+      </ol>
+      <figure><a href="img/cf-token-2.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　仅限 example.com，DNS 勾 Edit，Zone 勾 Read"><img src="img/cf-token-2.svg" width="960" height="570" alt="仅限 example.com，DNS 勾 Edit，Zone 勾 Read"></a></figure>
+      <ol start="5">
+        <li>点「Continue to summary」，核对只有你的那个域名、只有这两项权限，再点「Create token」。</li>
+        <li>复制显示出来的 Token。<strong>它只显示这一次。</strong>粘贴到服务端「设置 → Cloudflare 自动更新」，点「检查」。确认要改的记录没错，勾选自动更新并保存。</li>
+      </ol>
+      <figure><a href="img/panel-cf.svg" target="_blank" rel="noopener noreferrer" aria-label="放大示意图（新窗口）　在设置里粘贴 Token，检查记录，勾选自动更新"><img src="img/panel-cf.svg" width="960" height="478" alt="在设置里粘贴 Token，检查记录，勾选自动更新"></a></figure>
+      <aside class="note"><strong>Token 相当于钥匙。</strong>不要发给任何人，也不要截图。怀疑泄露就回到第 1 步的页面删掉它，重新建一个。</aside>
+      <p>服务端只会新建或修改你填的那一条记录，不动域名里的其他记录。如果这个名字已经被别的用途占用，例如已有 CNAME 或开着代理，服务端会停下来告诉你，不会覆盖。</p>
+    </section>
+    <section id="computer">
+      <div class="chapter"><span>05</span><h2>服务端电脑</h2></div>
+      <p>服务端会开机自动启动，不需要登录桌面。要打开管理面板，在这台电脑上访问 <a href="http://127.0.0.1:28080/">http://127.0.0.1:28080</a>。</p>
+      <h3>不要让电脑睡眠</h3>
+      <p><strong>Mac</strong>　系统设置 → 能源（笔记本在「电池 → 选项」里）→ 打开「显示器关闭时防止自动进入睡眠」。</p>
+      <p><strong>Windows</strong>　设置 → 系统 → 电源 → 屏幕和睡眠 → 把「接通电源后进入睡眠状态」设成「从不」。</p>
+      <h3>安装时提示「无法验证开发者」</h3>
+      <p>安装包没有购买苹果或微软的签名证书，系统可能会显示这条提示。<strong>只使用从可信的人那里直接拿到的安装包。</strong></p>
+      <p><strong>Mac</strong>　系统设置 → 隐私与安全性 → 往下找到「仍要打开」。</p>
+      <p><strong>Windows</strong>　点「更多信息 → 仍要运行」。</p>
+    </section>
+    <section id="trouble">
+      <div class="chapter"><span>06</span><h2>朋友连不上时，按顺序查</h2></div>
+      <ol>
+        <li>面板左上角是不是「服务正常」？</li>
+        <li>路由器转发的内部 IP 和设置页显示的局域网 IP 是否一致？协议选的是 UDP 吗？很多人会误选 TCP。</li>
+        <li>有没有两层路由或 CGNAT？按<a href="#double-nat">前面的判断方法</a>检查。</li>
+        <li>域名是不是「DNS only」（灰色云朵）？域名指向的 IP 和设置页显示的公网 IP 是否一致？</li>
+        <li>用手机关掉 Wi-Fi，走流量测试。在同一个 Wi-Fi 里测经常不准。</li>
+        <li>让朋友确认用户名和密码，再看账号有没有过期、停用或用完流量。</li>
+      </ol>
+    </section>
+    <footer><span>Moneypower VPN</span><a href="#contents">回到目录 ↑</a></footer>
+  </main>
+</div>
+<script>
+  const chapters = [...document.querySelectorAll('main section')];
+  const links = [...document.querySelectorAll('nav a')];
+  let current;
+  function trackChapter() {
+    const bottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const active = bottom ? chapters.length - 1 : Math.max(0,chapters.filter(s => s.getBoundingClientRect().top <= 68).length - 1);
+    if (active === current) return;
+    if (current !== undefined) links[current].removeAttribute('aria-current');
+    links[active].setAttribute('aria-current','location');
+    current = active;
+  }
+  addEventListener('scroll',trackChapter,{passive:true});
+  addEventListener('resize',trackChapter);
+  addEventListener('load',trackChapter);
+  trackChapter();
+</script>
+</body>
+</html>

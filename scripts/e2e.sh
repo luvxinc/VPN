@@ -47,6 +47,9 @@ EOF
 sleep 2
 check "Hysteria 已启动" "grep -q 'server up and running' '$W/hysteria.log'"
 check "面板已启动" "grep -q '已启动' '$W/panel.log'"
+if [ "$FAIL" -gt 0 ]; then  # 服务端没起来，后面的检查没有意义，不必空等
+  tail -5 "$W/panel.log" "$W/hysteria.log"; exit 1
+fi
 
 # 管理接口
 JAR="$W/cookies"
@@ -87,20 +90,16 @@ PP=$(probe_port)
 echo "== 经隧道的流量（本机代理端口 ${PP}）"
 check "TCP：经隧道访问外网" "curl -s -m 15 -x http://127.0.0.1:$PP -o /dev/null -w '%{http_code}' https://www.gstatic.com/generate_204 | grep -q 204"
 check "UDP：经隧道做 DNS 查询（游戏走的就是 UDP）" "python3 scripts/udp_probe.py 127.0.0.1 $PP"
-# 客户端自己会把私有 IP 直连（那是用户自家的局域网），所以要用「解析到私有地址的域名」才能把请求送进隧道，
-# 由服务端的 ACL 来拒绝。localtest.me 固定解析到 127.0.0.1。
-if [ "$(python3 -c 'import socket; print(socket.gethostbyname("localtest.me"))' 2>/dev/null)" = 127.0.0.1 ]; then
-  check "对照：不经隧道时这个地址确实能打开管理面板" "curl -s -m 6 http://localtest.me:$BASE/ | grep -q 'VPN 管理'"
-  check "经隧道访问不到服务器本机的管理面板（ACL 拦截）" "! curl -s -m 8 -x http://127.0.0.1:$PP http://localtest.me:$BASE/ | grep -q 'VPN 管理'"
-  check "服务端日志记录了这次拦截" "grep -q 'localtest.me' '$W/hysteria.log'"
-else
-  echo "  - 跳过 ACL 拦截检查：localtest.me 无法解析"
-fi
+# 能不能经隧道访问内网，由 scripts/e2e_security.sh 用官方 Hysteria 客户端测试：我们的客户端会先在本地解析域名，
+# 私有地址直接走用户自家的局域网，根本不进隧道，在这里测不出服务端拦没拦。
 
 sleep 5
 STATE=$(adm GET /api/state)
 check "面板显示该用户在线" "echo '$STATE' | python3 -c \"import json,sys; u=json.load(sys.stdin)['users'][0]; sys.exit(0 if u['online']>=1 else 1)\""
 check "面板记到了流量" "echo '$STATE' | python3 -c \"import json,sys; u=json.load(sys.stdin)['users'][0]; sys.exit(0 if u['used_up']+u['used_down']>0 else 1)\""
+
+dev() { adm GET /api/state | python3 -c "import json,sys; d=[u for u in json.load(sys.stdin)['users'] if u['username']=='$1'][0]['devices']; print(d[0]['$2'] if d else '')"; }
+check "面板列出了这台设备的 IP、连接时间和本次流量" "[ \"\$(dev tom ip)\" = 127.0.0.1 ] && [ -n \"\$(dev tom start)\" ] && [ \"\$(dev tom down)\" -gt 0 ]"
 
 echo "== 管理员停用账号"
 adm POST /api/users/tom '{"enabled":false}' >/dev/null
@@ -119,8 +118,24 @@ cli POST /api/disconnect '{}' >/dev/null
 check "断开后状态回到未连接" "[ \"\$(state state)\" = idle ]"
 check "断开后 sing-box 已退出" "! pgrep -f '$W/app/sing-box' >/dev/null"
 
+echo "== 管理员让一台设备下线（账号不停用）"
+adm POST /api/users '{"username":"amy","password":"Amy-Pass9"}' >/dev/null
+cli POST /api/connect '{"username":"amy","password":"Amy-Pass9","mode":"global"}' >/dev/null
+for i in $(seq 1 10); do [ -n "$(dev amy id)" ] && break; sleep 1; done
+adm POST /api/users/amy/kick "{\"id\":\"$(dev amy id)\"}" >/dev/null
+for i in $(seq 1 25); do [ "$(state state)" = idle ] && break; sleep 1; done
+check "设备下线，且没有自动连回来" "[ \"\$(state state)\" = idle ]"
+check "客户端说明了原因" "state message | grep -q '下线'"
+R=$(cli POST /api/connect '{"username":"amy","password":"Amy-Pass9","mode":"global"}')
+check "短时间内手动重连也会被拒绝" "echo '$R' | grep -q 'error'"
+adm POST /api/users/amy '{"enabled":true}' >/dev/null
+cli POST /api/connect '{"username":"amy","password":"Amy-Pass9","mode":"global"}' >/dev/null
+check "重新启用后立刻可以连接" "[ \"\$(state state)\" = connected ]"
+check "连接记录里有刚才那次" "adm GET /api/users/amy/sessions | grep -q '127.0.0.1'"
+cli POST /api/disconnect '{}' >/dev/null
+
 echo "== 界面进程被强行结束"
-cli POST /api/connect '{"username":"tom","use_saved":true,"mode":"global","remember":true}' >/dev/null
+cli POST /api/connect '{"username":"tom","password":"Tom:Pass9","mode":"global"}' >/dev/null
 check "再次连上" "pgrep -f '$W/app/sing-box' >/dev/null"
 kill -9 "$CLIENT_PID" 2>/dev/null; wait "$CLIENT_PID" 2>/dev/null
 for i in $(seq 1 35); do pgrep -f "$W/app/sing-box" >/dev/null || break; sleep 1; done

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-labelledby="title desc">
+<title id="title">朋友怎样连上来 · 示意图</title><desc id="desc">朋友使用域名或公网 IP，通过互联网连接路由器。路由器把 UDP 443 转到一直开着的服务端电脑，再访问互联网。</desc>
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="960" height="410" rx="0" fill="#edf5f0" stroke="none" stroke-width="2"/>
+<rect x="32" y="23" width="6" height="27" rx="3" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="52" y="46" font-size="26" fill="#153b37" font-weight="700" text-anchor="start">朋友怎样连上来</text>
+<text x="925" y="44" font-size="19" fill="#506b65" font-weight="600" text-anchor="end">示意图</text>
+<rect x="28" y="73" width="904" height="310" rx="15" fill="#ffffff" stroke="#d5e4df" stroke-width="2"/>
+<circle cx="125" cy="164" r="61" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<circle cx="300" cy="164" r="61" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<circle cx="475" cy="164" r="61" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<circle cx="650" cy="164" r="61" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<circle cx="825" cy="164" r="61" fill="#f3f8f5" stroke="none" stroke-width="2"/>
+<path d="M191 164H234m-8 -7 8 7-8 7" fill="none" stroke="#448078" stroke-width="3"/>
+<path d="M366 164H409m-8 -7 8 7-8 7" fill="none" stroke="#448078" stroke-width="3"/>
+<path d="M541 164H584m-8 -7 8 7-8 7" fill="none" stroke="#448078" stroke-width="3"/>
+<path d="M716 164H759m-8 -7 8 7-8 7" fill="none" stroke="#448078" stroke-width="3"/>
+<g transform="translate(125 164) scale(1)">
+<rect x="-40" y="-31" width="80" height="54" rx="6" fill="#dbefea" stroke="#096557" stroke-width="3"/>
+<circle cx="17" cy="-15" r="7" fill="#ff8957" stroke="none" stroke-width="2"/>
+<path d="M-34 15-13-7 5 8 15 0 34 15Z" fill="#5d9b8d" stroke="none" stroke-width="0"/>
+<path d="M-49 25H49L42 33H-42Z" fill="#b6d8cc" stroke="#096557" stroke-width="3"/>
+</g>
+<circle cx="300" cy="164" r="35" fill="#e5f3ed" stroke="#096557" stroke-width="3"/>
+<ellipse cx="300" cy="164" rx="15" ry="35" fill="none" stroke="#096557" stroke-width="2.8"/>
+<path d="M266 164h68m-61-20q27 11 54 0m-54 40q27-11 54 0" fill="none" stroke="#096557" stroke-width="2.7"/>
+<g transform="translate(475 164) scale(1)">
+<path d="M-34 8v-34M34 8v-34" fill="none" stroke="#096557" stroke-width="4"/>
+<rect x="-44" y="4" width="88" height="27" rx="6" fill="#d6eee4" stroke="#096557" stroke-width="3"/>
+<circle cx="-31" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-21" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<circle cx="-11" cy="18" r="2.7" fill="#096557" stroke="none" stroke-width="2"/>
+<path d="M-20-21q20-19 40 0M-12-13q12-12 24 0" fill="none" stroke="#096557" stroke-width="3.2"/>
+<circle cx="0" cy="-6" r="3.5" fill="#ff8957" stroke="none" stroke-width="2"/>
+</g>
+<g transform="translate(650 164) scale(1)">
+<rect x="-40" y="-31" width="80" height="54" rx="6" fill="#dbefea" stroke="#096557" stroke-width="3"/>
+<circle cx="17" cy="-15" r="7" fill="#ff8957" stroke="none" stroke-width="2"/>
+<path d="M-34 15-13-7 5 8 15 0 34 15Z" fill="#5d9b8d" stroke="none" stroke-width="0"/>
+<path d="M-49 25H49L42 33H-42Z" fill="#b6d8cc" stroke="#096557" stroke-width="3"/>
+</g>
+<circle cx="825" cy="164" r="35" fill="#e5f3ed" stroke="#096557" stroke-width="3"/>
+<ellipse cx="825" cy="164" rx="15" ry="35" fill="none" stroke="#096557" stroke-width="2.8"/>
+<path d="M791 164h68m-61-20q27 11 54 0m-54 40q27-11 54 0" fill="none" stroke="#096557" stroke-width="2.7"/>
+<text x="125" y="254" font-size="22" fill="#153b37" font-weight="650" text-anchor="middle">朋友的电脑</text>
+<text x="300" y="254" font-size="22" fill="#153b37" font-weight="650" text-anchor="middle">互联网</text>
+<text x="475" y="254" font-size="22" fill="#153b37" font-weight="650" text-anchor="middle">你的路由器</text>
+<text x="650" y="254" font-size="22" fill="#153b37" font-weight="650" text-anchor="middle">服务端电脑</text>
+<text x="825" y="254" font-size="22" fill="#153b37" font-weight="650" text-anchor="middle">互联网</text>
+<rect x="46" y="285" width="274" height="78" rx="9" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="76" cy="313" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="76" y="320" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="104" y="321" font-size="21" fill="#096557" font-weight="650" text-anchor="start">用域名或公网 IP</text>
+<text x="104" y="349" font-size="19" fill="#506b65" font-weight="500" text-anchor="start">vpn.example.com</text>
+<rect x="338" y="285" width="274" height="78" rx="9" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="368" cy="313" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="368" y="320" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="396" y="321" font-size="21" fill="#096557" font-weight="650" text-anchor="start">转发 UDP 443</text>
+<text x="396" y="349" font-size="19" fill="#506b65" font-weight="500" text-anchor="start">192.168.1.1</text>
+<rect x="630" y="285" width="274" height="78" rx="9" fill="#e5f3ec" stroke="none" stroke-width="2"/>
+<circle cx="660" cy="313" r="17" fill="#096557" stroke="none" stroke-width="2"/>
+<text x="660" y="320" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="688" y="321" font-size="21" fill="#096557" font-weight="650" text-anchor="start">装好后一直开着</text>
+<text x="688" y="349" font-size="19" fill="#506b65" font-weight="500" text-anchor="start">192.168.1.10</text>
+<path d="M125 265V274H183V285" fill="none" stroke="#69968a" stroke-width="2"/>
+<path d="M475 265V274H475V285" fill="none" stroke="#69968a" stroke-width="2"/>
+<path d="M650 265V274H767V285" fill="none" stroke="#69968a" stroke-width="2"/>
+</g></svg>

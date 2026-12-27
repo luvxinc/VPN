@@ -6,8 +6,11 @@ client/dist/
 /data/
 *.pem
 users.json
+sessions.json
+own_ips.txt
 .env
 
 # 系统与工具
 .DS_Store
 CLAUDE.md
+/installer/dist/
