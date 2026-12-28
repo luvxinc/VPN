@@ -19,6 +19,8 @@ const (
 	fileStop   = "stop"        // 界面进程创建它表示「请断开」
 	fileAlive  = "alive"       // 界面进程每 2 秒更新一次，表示自己还活着
 	fileStatus = "status.json" // 守护进程写：核心当前状态
+	fileGuard  = "guard"       // 界面进程在真正连上后创建：从这时起，VPN 一断就关闭游戏
+	fileLost   = "lost"        // 界面进程发现隧道不通时创建，表示「掉线了，请关闭游戏」
 	filePID    = "singbox.pid" // 上次启动的 sing-box 进程号，用于清理残留
 )
 
@@ -27,6 +29,7 @@ type coreStatus struct {
 	Reason string `json:"reason"` // stopped / launcher_gone / crashed / start_failed
 	Detail string `json:"detail"`
 	PID    int    `json:"pid"`
+	Closed int    `json:"closed"` // 因为 VPN 断开关掉了几个游戏进程
 }
 
 func writeStatus(runDir string, s coreStatus) {
@@ -58,7 +61,7 @@ type coreOptions struct {
 func defaultCoreOptions(runDir, appDir string) coreOptions {
 	return coreOptions{
 		RunDir: runDir, AppDir: appDir,
-		Poll: 500 * time.Millisecond, StaleChecks: 40, ConfigTTL: 5 * time.Second,
+		Poll: 250 * time.Millisecond, StaleChecks: 80, ConfigTTL: 5 * time.Second,
 		Command: func(o coreOptions) *exec.Cmd {
 			return exec.Command(filepath.Join(o.AppDir, coreBinaryName),
 				"run", "-c", filepath.Join(o.RunDir, fileConfig), "-D", o.AppDir)
@@ -110,7 +113,15 @@ func runCore(o coreOptions) int {
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
 
+	closed := 0
+	protect := func() {
+		if _, err := os.Stat(filepath.Join(o.RunDir, fileGuard)); err == nil {
+			closed += closeGames()
+		}
+	}
+
 	finish := func(reason, detail string) int {
+		protect() // 先关游戏，再撤虚拟网卡
 		cmd.Process.Kill()
 		select {
 		case <-exited:
@@ -118,7 +129,7 @@ func runCore(o coreOptions) int {
 		}
 		os.Remove(filepath.Join(o.RunDir, fileConfig))
 		os.Remove(filepath.Join(o.RunDir, filePID))
-		writeStatus(o.RunDir, coreStatus{State: "exited", Reason: reason, Detail: detail})
+		writeStatus(o.RunDir, coreStatus{State: "exited", Reason: reason, Detail: detail, Closed: closed})
 		return 0
 	}
 
@@ -131,17 +142,23 @@ func runCore(o coreOptions) int {
 	for {
 		select {
 		case err := <-exited:
+			protect() // 虚拟网卡已经没了，游戏随时会用真实 IP 重连，所以最先做这件事
 			os.Remove(filepath.Join(o.RunDir, fileConfig))
 			os.Remove(filepath.Join(o.RunDir, filePID))
 			detail := ""
 			if err != nil {
 				detail = err.Error()
 			}
-			writeStatus(o.RunDir, coreStatus{State: "exited", Reason: "crashed", Detail: detail})
+			writeStatus(o.RunDir, coreStatus{State: "exited", Reason: "crashed", Detail: detail, Closed: closed})
 			return 1
 		case <-tick.C:
 			if _, err := os.Stat(filepath.Join(o.RunDir, fileStop)); err == nil {
 				return finish("stopped", "")
+			}
+			if lost := filepath.Join(o.RunDir, fileLost); os.Remove(lost) == nil {
+				// 隧道不通，但虚拟网卡还在：游戏的流量出不去，不会露出真实 IP。关掉它，等重新连上再玩。
+				protect()
+				writeStatus(o.RunDir, coreStatus{State: "running", PID: cmd.Process.Pid, Closed: closed})
 			}
 			// 用「连续多少次没变化」而不是比较时钟：电脑睡眠再唤醒时，
 			// 文件时间戳会显得很旧，按时钟算会误判成界面进程没了。

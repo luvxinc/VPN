@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// Profile 是打包进客户端的服务器连接信息（profile.json），不含任何账号。
+// Profile 是服务器的连接信息，不含任何账号。来自打包进客户端的 profile.json，或者用户填的服务器地址。
 type Profile struct {
 	Name      string `json:"name"`
 	Host      string `json:"host"`
@@ -18,10 +18,14 @@ type Profile struct {
 	MeURL     string `json:"me_url"`
 }
 
+// loadProfile 读取客户端自带的服务器。通用版客户端没有自带服务器，返回 nil，由用户在界面里填地址。
 func loadProfile(appDir string) (*Profile, error) {
 	b, err := os.ReadFile(filepath.Join(appDir, "profile.json"))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("找不到 profile.json：%w", err)
+		return nil, fmt.Errorf("无法读取 profile.json：%w", err)
 	}
 	var p Profile
 	if err := json.Unmarshal(b, &p); err != nil {

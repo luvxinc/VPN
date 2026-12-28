@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# 打服务端安装包，任何人都能装，不含你自己的服务器地址、域名和账号：
+# 打服务端安装包和通用版客户端，任何人都能用，不含你自己的服务器地址、域名和账号：
 #   installer/dist/MoneypowerVPN-Server-版本-Mac.pkg       Apple 芯片和 Intel 通用
 #   installer/dist/MoneypowerVPN-Server-版本-Windows.exe   Windows 10/11 64 位
+#   installer/dist/MoneypowerVPN-Client-版本-Windows.zip   客户端，第一次打开时填服务器地址
 #
 #   bash installer/build.sh        需要 macOS、Go、Python 3 和 makensis（brew install makensis）
 #
@@ -73,10 +74,15 @@ productbuild --distribution "$W/distribution.xml" --package-path "$W" --resource
 
 echo "== Windows 安装包 $VERSION"
 mkdir -p "$W/win"
-gobuild windows amd64 "$W/win/vpn-server.exe"
+bash scripts/winres.sh server/rsrc_windows_amd64.syso vpn-server.exe "$NAME" "$VERSION"
+gobuild windows amd64 "$W/win/vpn-server.exe"; rm -f server/rsrc_windows_amd64.syso
 cp "$(hysteria windows-amd64.exe)" "$W/win/hysteria.exe"
 cp -R client/dist/client-base "$W/win/client-base"
 cp installer/NOTICE.txt installer/assets/icon.ico "$W/win/"
 makensis -V2 -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DSRC="$PWD/$W/win" -DOUT="$PWD/$OUT/MoneypowerVPN-Server-$VERSION-Windows.exe" installer/windows.nsi
+
+echo "== 通用版客户端 ${VERSION}（不带服务器，由用户自己填地址）"
+go run ./server publish --base client/dist/client-base --profile "" --out "$W/client"
+cp "$W/client/MoneypowerVPN.zip" "$OUT/MoneypowerVPN-Client-$VERSION-Windows.zip"
 
 echo; ls -lh "$OUT" | awk 'NR>1{print $5, $NF}'

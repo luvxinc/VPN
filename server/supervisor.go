@@ -16,19 +16,18 @@ type Supervisor struct {
 	restart  chan struct{}
 }
 
-// newSupervisor 在自己旁边找 hysteria。找不到就返回 nil，由外部自己启动（开发和测试时）。
-func newSupervisor(dir string) *Supervisor {
-	self, err := os.Executable()
-	if err != nil {
-		return nil
-	}
-	name := "hysteria"
+func hysteriaPath(home string) string {
 	if runtime.GOOS == "windows" {
-		name += ".exe"
+		return filepath.Join(home, "hysteria.exe")
 	}
-	bin := filepath.Join(filepath.Dir(self), name)
+	return filepath.Join(home, "hysteria")
+}
+
+// newSupervisor 在安装目录里找 hysteria。找不到就返回 nil，由外部自己启动（开发和测试时）。
+func newSupervisor(dir, home string) *Supervisor {
+	bin := hysteriaPath(home)
 	if _, err := os.Stat(bin); err != nil {
-		log.Printf("旁边没有 %s，不负责启动 Hysteria", name)
+		log.Printf("没有 %s，不负责启动 Hysteria", bin)
 		return nil
 	}
 	return &Supervisor{dir: dir, bin: bin, restart: make(chan struct{}, 1)}

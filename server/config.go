@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -41,6 +42,8 @@ type Config struct {
 
 	CloudflareToken string `json:"cloudflare_token,omitempty"` // 只能改一个域名 DNS 的 API Token
 	CloudflareAuto  bool   `json:"cloudflare_auto,omitempty"`  // 公网 IP 变了自动改域名
+
+	NoAutoUpdate bool `json:"no_auto_update,omitempty"` // 有新版本时只提示，不自动安装
 }
 
 func configPath(dir string) string { return filepath.Join(dir, "config.json") }
@@ -358,6 +361,23 @@ type ClientProfile struct {
 	SNI       string `json:"sni"`
 	PinSHA256 string `json:"pin_sha256"`
 	MeURL     string `json:"me_url"`
+}
+
+// connectAddress 是给通用版客户端填的服务器地址：域名[:端口]#校验码。格式由 client/address.go 解析。
+func connectAddress(p *ClientProfile) string {
+	s := p.Host
+	if p.Port != 443 {
+		s += ":" + strconv.Itoa(p.Port)
+	}
+	pin, _ := base64.StdEncoding.DecodeString(p.PinSHA256)
+	s += "#" + base64.RawURLEncoding.EncodeToString(pin)
+	if p.SNI != "www.bing.com" {
+		s += "&sni=" + p.SNI
+	}
+	if u, err := url.Parse(p.MeURL); err == nil && u.Port() != "28083" {
+		s += "&api=" + u.Port()
+	}
+	return s
 }
 
 func buildProfile(dir string, c *Config) (*ClientProfile, error) {

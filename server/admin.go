@@ -33,12 +33,13 @@ const (
 
 // Admin 是管理面板的 HTTP 服务。
 type Admin struct {
-	dir   string
-	cfg   *Config
-	store *Store
-	eng   *Engine
-	net   *NetWatch
-	cfgMu sync.Mutex // 保护「读出配置、修改、保存」这一整段
+	dir     string
+	cfg     *Config
+	store   *Store
+	eng     *Engine
+	net     *NetWatch
+	updater *Updater
+	cfgMu   sync.Mutex // 保护「读出配置、修改、保存」这一整段
 
 	reload func() // 让面板用新配置重启自己
 
@@ -48,7 +49,7 @@ type Admin struct {
 }
 
 func newAdmin(dir string, cfg *Config, store *Store, eng *Engine) *Admin {
-	return &Admin{dir: dir, cfg: cfg, store: store, eng: eng, net: &NetWatch{}, reload: func() {},
+	return &Admin{dir: dir, cfg: cfg, store: store, eng: eng, net: &NetWatch{}, updater: newUpdater(dir, ""), reload: func() {},
 		sessions: map[string]time.Time{}, loginFails: map[string]*failLimiter{}}
 }
 
@@ -75,6 +76,7 @@ func (a *Admin) Handler() http.Handler {
 	mux.HandleFunc("GET /api/users/{name}/sessions", a.authed(a.handleSessions))
 	mux.HandleFunc("POST /api/users/{name}/reset", a.authed(a.handleReset))
 	mux.HandleFunc("GET /api/client/package", a.authed(a.handlePackage))
+	mux.HandleFunc("POST /api/update", a.authed(a.handleUpdateServer))
 	mux.HandleFunc("POST /api/password", a.authed(a.handlePassword))
 	return mux
 }
@@ -219,6 +221,10 @@ func (a *Admin) handleState(w http.ResponseWriter, r *http.Request) {
 		users = append(users, userView{User: u, Online: online[u.Username], Status: status,
 			Devices: a.eng.sess.Devices(u.Username), Link: shareLink(a.cfg, certHex, u)})
 	}
+	address := ""
+	if p, err := buildProfile(a.dir, a.cfg); err == nil && p.Host != "" {
+		address = connectAddress(p)
+	}
 	var client any
 	if rel := loadRelease(a.dir); rel != nil {
 		client = map[string]any{"version": rel.Version, "released": rel.Released, "size": rel.Size}
@@ -229,6 +235,8 @@ func (a *Admin) handleState(w http.ResponseWriter, r *http.Request) {
 			"version":      version,
 			"released":     released,
 			"client":       client,
+			"address":      address,
+			"update":       a.updater.Status(),
 			"public_host":  a.cfg.PublicHost,
 			"public_port":  a.cfg.PublicPort,
 			"hysteria_ok":  hyOK,

@@ -70,7 +70,7 @@ start_client() {
 start_client
 cli() { curl -s -m 40 -H "X-Token: $TOKEN" -H 'Content-Type: application/json' -X "$1" "$UIBASE$2" ${3:+-d "$3"}; }
 state() { cli GET /api/state | python3 -c "import json,sys; print(json.load(sys.stdin).get('$1'))"; }
-probe_port() { lsof -nP -a -c sing-box -iTCP -sTCP:LISTEN 2>/dev/null | awk '/127.0.0.1/{split($9,a,":"); print a[2]}' | head -1; }
+probe_port() { lsof -nP -a -p "$(pgrep -f "$W/app/sing-box" | head -1)" -iTCP -sTCP:LISTEN 2>/dev/null | awk '/127.0.0.1/{split($9,a,":"); print a[2]}' | head -1; }
 
 echo "== 登录"
 R=$(cli POST /api/connect '{"username":"tom","password":"wrong","mode":"global"}')

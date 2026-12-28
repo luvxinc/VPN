@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -33,7 +32,7 @@ var (
 
 const createNoWindow = 0x08000000
 
-// hideWindow 让控制台子进程（sing-box、tasklist）不弹黑窗口。
+// hideWindow 让控制台子进程 sing-box 不弹黑窗口。
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 }
@@ -91,10 +90,41 @@ func fatalBox(msg string) {
 
 // isSingboxProcess 确认某个进程号现在确实是 sing-box，避免进程号被别的程序复用时误杀。
 func isSingboxProcess(pid int) bool {
-	cmd := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH")
-	hideWindow(cmd)
-	out, err := cmd.Output()
-	return err == nil && strings.Contains(strings.ToLower(string(out)), "sing-box.exe")
+	found := false
+	eachProcess(func(id int, name string) { found = found || id == pid && strings.EqualFold(name, coreBinaryName) })
+	return found
+}
+
+// eachProcess 列出系统里的进程。只读进程列表，不打开任何进程。
+func eachProcess(fn func(pid int, name string)) {
+	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return
+	}
+	defer syscall.CloseHandle(snap)
+	e := syscall.ProcessEntry32{}
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		fn(int(e.ProcessID), syscall.UTF16ToString(e.ExeFile[:]))
+	}
+}
+
+// gameProcesses 返回正在运行的魔兽世界和战网进程号。
+func gameProcesses() []int {
+	var pids []int
+	eachProcess(func(pid int, name string) {
+		if isGame(name) {
+			pids = append(pids, pid)
+		}
+	})
+	return pids
+}
+
+func endProcess(pid int) {
+	if h, err := syscall.OpenProcess(syscall.PROCESS_TERMINATE, false, uint32(pid)); err == nil {
+		syscall.TerminateProcess(h, 1)
+		syscall.CloseHandle(h)
+	}
 }
 
 // ── DPAPI：用当前 Windows 用户的密钥加密「记住的密码」 ──────────────────────

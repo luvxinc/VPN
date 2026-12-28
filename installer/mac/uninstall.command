@@ -7,7 +7,7 @@ launchctl bootout system/com.moneypower.vpn-server 2>/dev/null
 rm -f /Library/LaunchDaemons/com.moneypower.vpn-server.plist
 rm -rf "/Applications/Moneypower VPN Server.app"
 D="/Library/Application Support/Moneypower VPN Server"
-if [ "$1" = yes ]; then rm -rf "$D"; else rm -rf "$D/bin" "$D/NOTICE.txt" "$D/uninstall.command"; fi
+if [ "$1" = yes ]; then rm -rf "$D"; else rm -rf "$D/bin" "$D/data/app" "$D/NOTICE.txt" "$D/uninstall.command"; fi
 pkgutil --forget com.moneypower.vpn-server >/dev/null 2>&1
 echo "已移除。"
 R

@@ -82,8 +82,9 @@ Section
   !insertmacro Run 'netsh.exe advfirewall firewall delete rule name="${NAME} - panel"'
   !insertmacro Run 'netsh.exe advfirewall firewall add rule name="${NAME}" dir=in action=allow protocol=UDP program="$INSTDIR\hysteria.exe"'
   !insertmacro Run 'netsh.exe advfirewall firewall add rule name="${NAME} - block LAN" dir=out action=block program="$INSTDIR\hysteria.exe" remoteip=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10'
-  ; 管理面板默认只听本机。在设置里允许局域网访问后，也只放行同一网段
-  !insertmacro Run 'netsh.exe advfirewall firewall add rule name="${NAME} - panel" dir=in action=allow protocol=TCP localport=28080 remoteip=localsubnet program="$INSTDIR\vpn-server.exe"'
+  ; 管理面板默认只听本机。在设置里允许局域网访问后，也只放行同一网段。
+  ; 不写程序路径，因为自动更新后的新版本在数据目录里（见 server/update.go）
+  !insertmacro Run 'netsh.exe advfirewall firewall add rule name="${NAME} - panel" dir=in action=allow protocol=TCP localport=28080 remoteip=localsubnet'
 
   DetailPrint "启动服务"
   !insertmacro Run 'net.exe start ${SERVICE}'
@@ -123,6 +124,7 @@ Section "Uninstall"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINST}"
+  RMDir /r "$APPDATA\${NAME}\app"
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "账号和设置也一起删除吗？$\r$\n选「否」会保留，以后重新安装还能接着用。" /SD IDNO IDNO keep
     RMDir /r "$APPDATA\${NAME}"
   keep:

@@ -68,6 +68,10 @@
   h1 { display:flex; align-items:center; gap:9px; font-size:clamp(25px,7.2vw,34px); letter-spacing:.01em; line-height:1.35; font-weight:700 }
   #where { margin-top:5px; font-size:13px; font-weight:550; display:flex; align-items:center; gap:5px; color:var(--ink) }
   #where svg { width:16px; height:16px }
+  #line { max-width:min(45vw,240px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  #editServer { min-height:0; font-size:13px; color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+  #gameClosed { margin:0 0 16px }
+  #serverForm .hint { text-align:left; color:var(--muted); font-weight:400; margin:-6px 0 0 }
   #badge { width:21px; height:21px; color:var(--cta); stroke-width:2.5 }
   #route { opacity:0; pointer-events:none; position:absolute; inset:0; width:100%; height:100%; transition:opacity .25s var(--ease) }
   #trail { stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset .36s var(--ease) }
@@ -148,6 +152,21 @@
     .mode span { padding-block:8px }
     .wide { margin-top:16px }
     footer { padding-block:7px }
+  }
+  /* 出现警告时压缩山景和间距，让主按钮留在窗口里 */
+  #app:has(#gameClosed:not([hidden]),#closeGame:not([hidden])) {
+    .hero { height:176px }
+    .headline { top:32% }
+    h1 { font-size:24px }
+    #where { margin-top:0 }
+    main { padding-block:14px 12px }
+    #gameClosed { margin-bottom:12px }
+    .field { margin-bottom:10px }
+    .mode span { padding-block:8px }
+    .wide { margin-top:14px }
+    .duration { margin-bottom:6px }
+    dl > div { min-height:36px; padding-block:5px }
+    .note { display:none }
   }
   @media (max-width:365px) {
     .brand { font-size:16px; gap:6px }
@@ -258,10 +277,17 @@
     </div>
     <div class="headline">
       <h1 role="status" aria-live="polite"><span id="status">正在启动</span><svg class="icon" id="badge" aria-hidden="true" viewBox="0 0 24 24" hidden><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg></h1>
-      <div id="where"><svg class="icon" aria-hidden="true"><use href="#pin"/></svg><span id="line">美国线路</span></div>
+      <div id="where"><svg class="icon" aria-hidden="true"><use href="#pin"/></svg><span id="line"></span><button type="button" id="editServer" class="plain" hidden>更改</button></div>
     </div>
   </header>
   <main>
+    <div id="gameClosed" class="warning" role="alert" hidden><strong id="gameWhen"></strong><span id="gameNext"></span></div>
+    <form id="serverForm" hidden>
+      <label class="label" for="addr">服务器地址</label>
+      <div class="field"><input id="addr" type="text" placeholder="例如 vpn.example.com#校验码" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="addrHint"></div>
+      <p class="hint" id="addrHint">让管理员在管理面板的「登录信息」里复制给你，整段粘贴进来就行。</p>
+      <div class="actions"><button type="button" id="cancelServer">取消</button><button class="primary" id="saveServer">保存</button></div>
+    </form>
     <form id="form" hidden>
       <fieldset id="credentials">
         <label class="label" for="user">用户名</label>
@@ -276,7 +302,7 @@
         <fieldset>
           <legend>线路模式</legend>
           <div class="modes">
-            <label class="mode"><input type="radio" name="mode" value="global" checked><span><b>全局</b><small>全部走美国，适合游戏</small></span></label>
+            <label class="mode"><input type="radio" name="mode" value="global" checked><span><b>全局</b><small>全部走 VPN，适合游戏</small></span></label>
             <label class="mode"><input type="radio" name="mode" value="split"><span><b>国内直连</b><small>国内网站不绕路</small></span></label>
           </div>
         </fieldset>
@@ -289,7 +315,7 @@
         <h2 id="updateTitle" aria-live="polite" tabindex="-1"></h2>
         <p class="muted" id="meta"></p>
         <ul id="notes"></ul>
-        <div class="warning" id="notice"><strong>正在打游戏请先点「稍后」。</strong>下载时不会断线。安装时 VPN 会断开几秒，程序会自动重启。</div>
+        <div class="warning" id="notice"><strong id="noticeTitle"></strong><span id="noticeText"></span></div>
         <div id="progress" role="progressbar" aria-label="下载进度" aria-valuemin="0" aria-valuemax="100" hidden><div id="progressFill"></div></div>
         <p id="restart" role="status" hidden></p>
         <p id="updateError" class="error" role="alert"></p>
@@ -305,8 +331,12 @@
           <div><dt><svg class="icon" aria-hidden="true"><use href="#traffic"/></svg>已用流量</dt><dd id="used"></dd></div>
           <div><dt><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>到期时间</dt><dd id="exp"></dd></div>
         </dl>
+        <div id="closeGame" hidden>
+          <div class="warning" role="alert"><strong>魔兽世界或战网正在运行</strong>断开 VPN 会立刻关闭它们，避免露出真实 IP。</div>
+          <div class="actions"><button type="button" id="keepPlaying">继续玩</button><button type="button" class="primary" id="closeAndOff">全部关闭并断开</button></div>
+        </div>
         <button class="wide" id="off"><svg class="icon" aria-hidden="true"><use href="#power"/></svg><span id="offLabel">断开连接</span></button>
-        <p class="note">关闭窗口不会断开连接。重新运行程序即可打开窗口。</p>
+        <p class="note">关闭窗口不会断开连接，重新运行程序即可打开。<br>VPN 断开时会自动关闭魔兽世界和战网，避免露出真实 IP。</p>
       </div>
     </div>
     <p id="info" role="status" hidden></p>
@@ -367,6 +397,7 @@ const token = new URLSearchParams(location.search).get('t') || '';
 let firstVersion, snapshot, filled = false, savedName = null, stopped = false;
 let command = '', revision = 0, polling = false, commandError = '', dismissedMessage = '';
 let deferred = '', updateError = '', installing = false, offlineSince = 0;
+let editing = false, askClose = '';
 let clockOrigin = 0, clockSeconds = 0, lastClock = 0;
 const labels = {idle:'未连接', connecting:'正在连接', connected:'已连接', reconnecting:'正在重连', exiting:'正在退出', quit:'已退出', installing:'正在安装', restarting:'正在重启'};
 async function api(method, path, body) {
@@ -380,7 +411,7 @@ async function api(method, path, body) {
   } catch { throw new Error('暂时联系不上程序，正在重试…'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(data.error || '请求失败，请重试。');
-  if (path !== 'quit' && !data.state) throw new Error('程序暂时没有响应，正在重试…');
+  if (path !== 'quit' && !data.state && !data.game_running) throw new Error('程序暂时没有响应，正在重试…');
   return data;
 }
 function reveal(show) {
@@ -423,8 +454,9 @@ function status(next) {
 }
 function showUpdate(u, on) {
   const phase = u?.phase;
-  const optional = phase === 'available' || phase === 'error';
-  const collapsed = optional && deferred === u.version + '/' + phase;
+  const optional = ['available','ready','error'].includes(phase);
+  // 还在后台下载时只留一个小链接，下好了再提示
+  const collapsed = optional && (deferred === u.version + '/' + phase || (phase === 'available' && on && deferred !== 'open'));
   const visible = !!u && !collapsed && (on || !optional || phase === 'error');
   $('updateLink').hidden = !collapsed;
   put($('linkLabel'), phase === 'error' ? '更新失败' : '有新版本');
@@ -444,6 +476,9 @@ function showUpdate(u, on) {
     while ($('notes').childElementCount > notes.length) $('notes').lastElementChild.remove();
   }
   $('notice').hidden = !optional;
+  put($('noticeTitle'), phase === 'ready' ? '已经下载好，不用等。' : phase === 'error' ? '正在打游戏请先点「稍后」。' : '正在后台下载，不影响使用。');
+  put($('noticeText'), (phase === 'error' ? '' : '断开 VPN 或退出程序时会自动安装。') +
+    '现在更新的话，VPN 会断开几秒再自动连回去，魔兽世界和战网会被关闭。');
   $('updateActions').hidden = !optional;
   put($('install'), command === 'update' ? '正在开始…' : phase === 'error' ? '重试' : '立即更新');
   $('install').disabled = !!command || (!on && phase !== 'error');
@@ -454,8 +489,8 @@ function showUpdate(u, on) {
     $('progressFill').style.transform = 'scaleX(' + pct / 100 + ')';
   }
   $('restart').hidden = optional;
-  put($('restart'), phase === 'downloading' ? '下载时不会断线，下载完成后会自动安装并重启。' :
-    offlineSince && Date.now() - offlineSince >= 40000 ? '重启时间较长，请手动重新打开 Moneypower VPN。' : 'VPN 会短暂断开，请等待程序重新启动。');
+  put($('restart'), phase === 'downloading' ? '下载时不会断线，下好以后自动安装，再连回去。' :
+    offlineSince && Date.now() - offlineSince >= 40000 ? '重启时间较长，请手动重新打开 Moneypower VPN。' : '几秒就好。如果系统问「是否允许此应用进行更改」，请点「是」。');
   put($('updateError'), updateError || (phase === 'error' ? u.error || '更新未完成，请重试。' : ''));
   if (wasHidden) appear($('update'));
 }
@@ -465,13 +500,26 @@ function render() {
   const on = ['connected','reconnecting'].includes(s.state);
   const connecting = command === 'connect' || s.state === 'connecting';
   const state = installing ? (offlineSince ? 'restarting' : 'installing') : connecting ? 'connecting' : s.state;
+  if (!on) askClose = '';
+  const server = s.server || {};
   const showSession = on || installing || u?.phase === 'downloading' ||
     (u?.phase === 'error' && deferred !== u.version + '/error');
   const changed = $('session').hidden === showSession;
   status(state);
-  put($('line'), on ? '美国线路 · ' + (s.mode === 'split' ? '国内直连' : '全局') : '美国线路');
+  const showServer = !showSession && !connecting && (editing || !server.host);
+  const serverChanged = $('serverForm').hidden === showServer;
+  put($('line'), (server.host || '还没有设置服务器') + (on ? ' · ' + (s.mode === 'split' ? '国内直连' : '全局') : ''));
+  $('editServer').hidden = showSession || showServer || connecting;
   $('session').hidden = !showSession;
-  $('form').hidden = showSession;
+  $('form').hidden = showSession || showServer;
+  $('serverForm').hidden = !showServer;
+  $('cancelServer').hidden = !server.host;
+  $('saveServer').disabled = $('cancelServer').disabled = !!command;
+  put($('saveServer'), command === 'server' ? '正在保存…' : '保存');
+  $('gameClosed').hidden = !s.game_closed_at;
+  put($('gameWhen'), 'VPN 在 ' + s.game_closed_at + ' 掉线，已关闭魔兽世界和战网');
+  put($('gameNext'), s.state === 'connected' ? '现在已经重新连上，可以重新打开游戏。' :
+    on ? '正在重新连接，连上之前请不要打开游戏。' : '请先重新连上 VPN，再打开游戏。');
   $('credentials').disabled = connecting;
   $('go').disabled = !!command || connecting;
   $('permission').hidden = !connecting;
@@ -488,12 +536,15 @@ function render() {
       put($('exp'), a.expires_at || '长期有效');
     }
     $('stats').hidden = !on || installing;
-    $('off').disabled = !!command;
+    $('off').disabled = $('closeAndOff').disabled = $('keepPlaying').disabled = !!command;
+    $('closeGame').hidden = !askClose;
+    $('off').hidden = !!askClose;
+    put($('closeAndOff'), askClose === 'quit' ? '全部关闭并退出' : '全部关闭并断开');
     put($('offLabel'), command === 'disconnect' ? '正在断开…' : '断开连接');
     clockTick();
   } else if (!filled) fill(s);
   showUpdate(u, on);
-  if (changed) appear(showSession ? $('session') : $('form'));
+  if (changed || serverChanged) appear(showSession ? $('session') : showServer ? $('serverForm') : $('form'));
 }
 function receive(s) {
   if (!firstVersion && s.version) firstVersion = s.version;
@@ -535,8 +586,12 @@ async function request(name, body = {}) {
   command = name; revision++; commandError = ''; updateError = ''; dismissedMessage = '';
   render();
   if (name === 'quit') { stopped = true; status('exiting'); }
+  let asked = false;
   try {
     const s = await api('POST', name, body);
+    if (s.game_running) { asked = true; askClose = name; stopped = false; return; }
+    askClose = '';
+    if (name === 'server') { editing = false; filled = false; }
     if (name === 'quit') return;
     if (name === 'connect') {
       $('pass').value = ''; reveal(false); filled = false;
@@ -548,9 +603,9 @@ async function request(name, body = {}) {
     else commandError = err.message;
   } finally {
     revision++; command = '';
-    if (name === 'quit') {
+    if (name === 'quit' && !asked) {
       status('quit');
-      for (const id of ['form','session','quit','updateLink','network','msg']) $(id).hidden = true;
+      for (const id of ['form','serverForm','editServer','gameClosed','session','quit','updateLink','network','msg']) $(id).hidden = true;
       $('info').hidden = false;
       put($('info'), '已断开并退出，可以关闭这个窗口了。');
       window.close();
@@ -565,6 +620,18 @@ $('form').onsubmit = event => {
     mode:$('form').elements.mode.value,remember:$('remember').checked});
 };
 $('off').onclick = () => request('disconnect');
+$('closeAndOff').onclick = () => request(askClose, {close_game:true});
+$('keepPlaying').onclick = () => { askClose = ''; render(); $('off').focus(); };
+$('editServer').onclick = () => {
+  const server = snapshot.server;
+  editing = true; commandError = '';
+  $('addr').value = server.address;
+  put($('addrHint'), '让管理员在管理面板的「登录信息」里复制给你，整段粘贴进来就行。' + (server.built_in ? '清空后保存，会用回客户端自带的服务器。' : ''));
+  render(); $('addr').focus(); $('addr').select();
+};
+$('cancelServer').onclick = () => { editing = false; commandError = ''; render(); };
+$('serverForm').onsubmit = event => { event.preventDefault(); request('server', {address:$('addr').value}); };
+$('serverForm').oninput = () => { commandError = ''; dismissedMessage = snapshot?.message; put($('msg'), ''); };
 $('quit').onclick = () => request('quit');
 $('install').onclick = () => request('update');
 $('later').onclick = () => {
@@ -572,7 +639,7 @@ $('later').onclick = () => {
   render(); $('updateLink').focus({preventScroll:true});
 };
 $('updateLink').onclick = () => {
-  deferred = ''; render(); $('updateTitle').focus();
+  deferred = 'open'; render(); $('updateTitle').focus();
 };
 poll();
 setInterval(poll, 2000);

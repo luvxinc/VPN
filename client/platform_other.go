@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 const (
@@ -48,6 +50,23 @@ func isSingboxProcess(pid int) bool {
 	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
 	return err == nil && strings.Contains(string(out), "sing-box")
 }
+
+// gameProcesses 返回正在运行的魔兽世界和战网进程号。VPN_TEST_GAME_DIR 让同时跑的几套测试互不干扰。
+func gameProcesses() []int {
+	out, _ := exec.Command("ps", "-axo", "pid=,comm=").Output()
+	var pids []int
+	for _, line := range strings.Split(string(out), "\n") {
+		pid, path, _ := strings.Cut(strings.TrimSpace(line), " ")
+		path = strings.TrimSpace(path)
+		if isGame(filepath.Base(path)) && strings.Contains(path, os.Getenv("VPN_TEST_GAME_DIR")) {
+			n, _ := strconv.Atoi(pid)
+			pids = append(pids, n)
+		}
+	}
+	return pids
+}
+
+func endProcess(pid int) { syscall.Kill(pid, syscall.SIGKILL) }
 
 func protectSecret(plain []byte) ([]byte, error) { return plain, nil }
 func unprotectSecret(enc []byte) ([]byte, error) { return enc, nil }

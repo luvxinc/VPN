@@ -134,6 +134,7 @@ type settingsInput struct {
 	PublicHost *string          `json:"public_host"`
 	PublicPort *int             `json:"public_port"`
 	LanAccess  *bool            `json:"lan_access"`
+	AutoUpdate *bool            `json:"auto_update"`
 	Cloudflare *cloudflareInput `json:"cloudflare"`
 }
 
@@ -160,6 +161,9 @@ func (in *settingsInput) apply(c *Config) error {
 		if *in.LanAccess {
 			c.AdminListen = ":" + portOf(c.AdminListen)
 		}
+	}
+	if in.AutoUpdate != nil {
+		c.NoAutoUpdate = !*in.AutoUpdate
 	}
 	if cf := in.Cloudflare; cf != nil {
 		if cf.ClearToken {
@@ -237,8 +241,9 @@ func (a *Admin) handleSettings(w http.ResponseWriter, r *http.Request) {
 	c := a.cfg
 	writeJSON(w, http.StatusOK, map[string]any{
 		"public_host": c.PublicHost, "public_port": c.PublicPort,
-		"lan_access": !strings.HasPrefix(c.AdminListen, "127."),
-		"network":    a.network(), "cloudflare": a.net.Cloudflare(c),
+		"lan_access":  !strings.HasPrefix(c.AdminListen, "127."),
+		"auto_update": !c.NoAutoUpdate, "version": version, "released": released, "update": a.updater.Status(),
+		"network": a.network(), "cloudflare": a.net.Cloudflare(c),
 	})
 }
 

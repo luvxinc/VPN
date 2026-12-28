@@ -342,3 +342,32 @@ func TestParseRoutePrint(t *testing.T) {
 		t.Errorf("没有网关时应该为空: %q", got)
 	}
 }
+
+func TestConnectAddress(t *testing.T) {
+	p := &ClientProfile{Host: "vpn.example.com", Port: 443, SNI: "www.bing.com", PinSHA256: "OJOwn6v95pgQGgkvfJhJB9cAFGj/CCH9c8XVRiG0jcU=", MeURL: "http://vpn.internal:28083/api/me"}
+	if got := connectAddress(p); got != "vpn.example.com#OJOwn6v95pgQGgkvfJhJB9cAFGj_CCH9c8XVRiG0jcU" {
+		t.Errorf("地址不对: %s", got)
+	}
+	p.Port, p.SNI, p.MeURL = 8443, "www.apple.com", "http://vpn.internal:39083/api/me"
+	if got := connectAddress(p); got != "vpn.example.com:8443#OJOwn6v95pgQGgkvfJhJB9cAFGj_CCH9c8XVRiG0jcU&sni=www.apple.com&api=39083" {
+		t.Errorf("地址不对: %s", got)
+	}
+}
+
+func TestPublishGenericClient(t *testing.T) {
+	base, out := t.TempDir(), filepath.Join(t.TempDir(), "client")
+	os.MkdirAll(filepath.Join(base, "files"), 0o755)
+	os.WriteFile(filepath.Join(base, "release.json"), []byte(`{"version":"9.0.0","exe":"A.exe","folder":"VPN","package":"P.zip"}`), 0o644)
+	os.WriteFile(filepath.Join(base, "files", "A.exe"), []byte("exe"), 0o644)
+	if _, err := publishClient(base, out, nil); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.OpenReader(filepath.Join(out, "P.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	if len(z.File) != 1 || z.File[0].Name != "VPN/A.exe" {
+		t.Errorf("通用版里不应该有连接信息: %v", z.File)
+	}
+}

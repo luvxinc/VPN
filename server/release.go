@@ -123,7 +123,10 @@ func publishClient(base, out string, profile []byte) (bool, error) {
 	if err := json.Unmarshal(meta, &b); err != nil || b.Version == "" || b.Exe == "" || b.Folder == "" || filepath.Base(b.Package) != b.Package {
 		return false, errors.New("client-base/release.json 不完整")
 	}
-	files := map[string][]byte{"profile.json": profile}
+	files := map[string][]byte{}
+	if len(profile) > 0 { // 没有连接信息的是通用版，由用户自己填服务器地址
+		files["profile.json"] = profile
+	}
 	src := sha256.New()
 	src.Write(meta)
 	src.Write(profile)

@@ -166,7 +166,7 @@ func TestUpdateDownloadsOnlyChangedFiles(t *testing.T) {
 		t.Error("版本相同时不应该提示更新")
 	}
 	a.noticeVersion("2.3.0")
-	u := waitPhase(t, a, phaseReady)
+	u := waitPhase(t, a, phaseStaged) // 不用点，后台就下载好了
 	if u.Version != "2.3.0" || u.Released != "2027-01-05" || len(u.Notes) != 1 || len(u.changed) != 1 || u.Size != u.changed[0].Size {
 		t.Errorf("更新信息不对: %+v", u)
 	}
@@ -190,7 +190,12 @@ func TestUpdateRejectsBadFiles(t *testing.T) {
 	a := updateApp(t, srv)
 	write(t, filepath.Join(a.appDir, "app.exe"), "旧程序")
 	a.noticeVersion("2.3.0")
-	waitPhase(t, a, phaseReady)
+	for a.snapshot().retryAt.IsZero() { // 后台下载失败：不打扰用户，过一会儿再试
+		time.Sleep(10 * time.Millisecond)
+	}
+	if u := a.snapshot(); u.Phase != phaseReady || u.Error != "" {
+		t.Errorf("后台下载失败不应该提示: %+v", u)
+	}
 	a.StartUpdate()
 	waitPhase(t, a, phaseError)
 	if a.state != stConnected || read(filepath.Join(a.appDir, "app.exe")) != "旧程序" {
@@ -201,5 +206,37 @@ func TestUpdateRejectsBadFiles(t *testing.T) {
 	b := updateApp(t, srv)
 	if _, err := b.fetchUpdate(); err == nil {
 		t.Error("清单里有程序目录以外的路径时必须拒绝")
+	}
+}
+
+func TestApplyStagedChecksFiles(t *testing.T) {
+	old := version
+	version = "2.2.0"
+	defer func() { version = old }()
+	dir := t.TempDir()
+	stage := func(v, content string) {
+		write(t, filepath.Join(dir, "a.exe"), "旧")
+		write(t, filepath.Join(dir, updateDir, "new", "a.exe"), content)
+		sum := sha256.Sum256([]byte("新"))
+		b, _ := json.Marshal(stagedUpdate{Version: v, Exe: "a.exe", Files: []manifestFile{{Path: "a.exe", SHA256: hex.EncodeToString(sum[:])}}})
+		write(t, filepath.Join(dir, updateDir, stagedFile), string(b))
+	}
+	if _, _, err := applyStaged(dir); err == nil {
+		t.Error("没有更新时不应该成功")
+	}
+	stage("2.3.0", "坏了")
+	if _, _, err := applyStaged(dir); err == nil || read(filepath.Join(dir, "a.exe")) != "旧" {
+		t.Error("文件不完整时不能换")
+	}
+	stage("2.2.0", "新")
+	if _, _, err := applyStaged(dir); err == nil || read(filepath.Join(dir, "a.exe")) != "旧" {
+		t.Error("不比现在新的不能换")
+	}
+	stage("2.3.0", "新")
+	if exe, _, err := applyStaged(dir); err != nil || read(exe) != "新" {
+		t.Errorf("应该换上: %v", err)
+	}
+	if _, _, err := applyStaged(dir); err == nil {
+		t.Error("同一个更新只装一次")
 	}
 }

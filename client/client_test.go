@@ -376,12 +376,12 @@ func TestConnectValidationAndElevationDenied(t *testing.T) {
 
 func TestSettingsRoundTrip(t *testing.T) {
 	app := newTestApp(t)
-	app.saveSettings("tom", "s3cret", modeSplit, true)
+	app.saveLogin(testProfile, "tom", "s3cret", modeSplit, true)
 	again, _ := newApp(testProfile, app.appDir, app.dataDir)
 	if again.settings.Username != "tom" || again.settings.Mode != modeSplit || again.savedPassword() != "s3cret" {
 		t.Errorf("设置没有正确保存: %+v", again.settings)
 	}
-	app.saveSettings("tom", "s3cret", modeGlobal, false)
+	app.saveLogin(testProfile, "tom", "s3cret", modeGlobal, false)
 	again, _ = newApp(testProfile, app.appDir, app.dataDir)
 	if again.settings.PasswordEnc != "" || again.savedPassword() != "" {
 		t.Error("没勾「记住密码」时不应该保存密码")

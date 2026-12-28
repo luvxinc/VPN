@@ -22,7 +22,7 @@ import (
 // 自动更新。
 //
 // 新版本的信息和文件都经 VPN 隧道从自己的服务器取得：隧道用固定的公钥指纹验证服务器，
-// 每个文件再核对清单里的 SHA-256。只下载内容有变化的文件，用户点了「立即更新」才开始。
+// 每个文件再核对清单里的 SHA-256。只下载内容有变化的文件。
 //
 // 替换文件时，旧文件先挪进 updateDir 而不是删除：Windows 不允许覆盖正在运行的程序，但允许改名；
 // 任何一步失败都能原样挪回来。
@@ -31,8 +31,12 @@ const (
 	updateDir     = ".moneypower-update" // 放在程序目录里，保证和程序在同一个磁盘分区，改名才能成功
 	stallTimeout  = 30 * time.Second     // 下载多久没有新数据就算失败
 	resumeWait    = 15 * time.Second     // 更新重启后，等原来的窗口重新连上的时间
-	phaseReady    = "available"
-	phaseDownload = "downloading"
+	updateRetry   = time.Minute          // 后台下载失败后多久再试
+	quietSpeed    = 256 << 10            // 后台下载的限速，字节每秒
+	stagedFile    = "ready.json"
+	phaseReady    = "available"   // 发现了新版本，正在后台下载
+	phaseStaged   = "ready"       // 已经下载好，等合适的时候安装
+	phaseDownload = "downloading" // 用户点了「立即更新」，正在等它下完
 	phaseInstall  = "installing"
 	phaseError    = "error"
 )
@@ -63,6 +67,8 @@ type Update struct {
 
 	exe     string
 	changed []manifestFile
+	working bool // 正在下载
+	retryAt time.Time
 }
 
 // newerVersion 判断 a 是否比 b 新。任何一个不是 x.y.z 形式时返回 false（开发版不提示更新）。
@@ -111,9 +117,9 @@ func fileSHA256(path string) string {
 // tunnelGet 经隧道请求服务器上的客户端接口（和 me_url 同一个地址）。
 func (a *App) tunnelGet(ctx context.Context, path string) (*http.Response, error) {
 	a.mu.Lock()
-	username, password, port := a.username, a.password, a.probePort
+	username, password, port, server := a.username, a.password, a.probePort, a.profile
 	a.mu.Unlock()
-	base, err := url.Parse(a.profile.MeURL)
+	base, err := url.Parse(server.MeURL)
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +153,11 @@ func (a *App) noticeVersion(latest string) {
 		return
 	}
 	a.mu.Lock()
-	busy := a.checkingUpdate || (a.update != nil && (a.update.Version == latest ||
+	busy := a.checkingUpdate || (a.update != nil && (a.update.Version == latest || a.update.working ||
 		a.update.Phase == phaseDownload || a.update.Phase == phaseInstall))
+	if u := a.update; busy && u != nil && u.Phase == phaseReady && !u.working && time.Now().After(u.retryAt) {
+		go a.prepare() // 上次后台下载没成功，再试一次
+	}
 	if !busy {
 		a.checkingUpdate = true
 	}
@@ -163,6 +172,7 @@ func (a *App) noticeVersion(latest string) {
 		a.checkingUpdate = false
 		if err == nil && u != nil { // 失败就等下一次探测再试，不打扰用户
 			a.update = u
+			go a.prepare()
 		}
 	}()
 }
@@ -212,28 +222,69 @@ func (a *App) setUpdate(fn func(u *Update)) {
 	}
 }
 
-// StartUpdate 开始下载并安装。重复点击、没有更新或没连上时不做任何事。
-func (a *App) StartUpdate() {
+// ── 后台下载，找不打扰人的时候安装 ───────────────────────────────────────────
+//
+// 发现新版本就在后台限速下载。下好以后，用户断开、退出，或者下次打开程序时自动装上，不用等。
+// 用户点「立即更新」时不再限速，装好后自动连回去。
+
+// prepare 把更新下载好。同一时间只有一个在跑；后台下载失败不打扰用户，过一会儿再试。
+func (a *App) prepare() {
 	a.mu.Lock()
 	u := a.update
-	if u == nil || a.state != stConnected || (u.Phase != phaseReady && u.Phase != phaseError) {
+	if u == nil || u.working || a.state != stConnected || u.Phase == phaseStaged || u.Phase == phaseInstall {
 		a.mu.Unlock()
 		return
 	}
-	u.Phase, u.Progress, u.Error = phaseDownload, 0, ""
+	u.working = true
 	job := *u
 	a.mu.Unlock()
 
-	go func() {
-		if err := a.runUpdate(&job); err != nil {
-			a.setUpdate(func(u *Update) { u.Phase, u.Error = phaseError, err.Error() })
-		}
-	}()
+	err := a.downloadAll(&job)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	u.working = false
+	asked := u.Phase == phaseDownload // 用户在等
+	switch {
+	case err == nil && asked:
+		u.Phase, u.Progress = phaseInstall, 100
+		go a.install(job, true)
+	case err == nil:
+		u.Phase = phaseStaged
+	case asked:
+		u.Phase, u.Error = phaseError, err.Error()
+	default:
+		u.retryAt = time.Now().Add(updateRetry)
+	}
 }
 
-func (a *App) runUpdate(job *Update) error {
-	work := filepath.Join(a.appDir, updateDir)
-	staged := filepath.Join(work, "new")
+// StartUpdate 是用户点了「立即更新」。重复点击、没有更新时不做任何事。
+func (a *App) StartUpdate() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	u := a.update
+	switch {
+	case u == nil:
+	case u.Phase == phaseStaged:
+		u.Phase, u.Progress = phaseInstall, 100
+		go a.install(*u, a.state == stConnected)
+	case a.state == stConnected && (u.Phase == phaseReady || u.Phase == phaseError):
+		u.Phase, u.Error = phaseDownload, ""
+		go a.prepare() // 后台已经在下的话，它会接着下完，然后直接安装
+	}
+}
+
+// installIfStaged 在用户自己断开之后调用：反正已经断开了，顺手装上。
+func (a *App) installIfStaged() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if u := a.update; u != nil && u.Phase == phaseStaged {
+		u.Phase, u.Progress = phaseInstall, 100
+		go a.install(*u, false)
+	}
+}
+
+func (a *App) downloadAll(job *Update) error {
+	staged := filepath.Join(a.appDir, updateDir, "new")
 	if err := os.MkdirAll(staged, 0o755); err != nil {
 		return errors.New("程序所在的文件夹不能写入。请把整个文件夹移到桌面或「文档」里再更新。")
 	}
@@ -241,10 +292,17 @@ func (a *App) runUpdate(job *Update) error {
 	for _, f := range job.changed {
 		dst := filepath.Join(staged, filepath.FromSlash(f.Path))
 		if fileSHA256(dst) != f.SHA256 { // 上次已经下好的不重复下
+			start := time.Now()
 			err := a.download(f, dst, func(n int64) {
-				if job.Size > 0 {
-					p := int(min(99, (done+n)*100/job.Size))
-					a.setUpdate(func(u *Update) { u.Progress = p })
+				waiting := false
+				a.setUpdate(func(u *Update) {
+					if job.Size > 0 {
+						u.Progress = int(min(99, (done+n)*100/job.Size))
+					}
+					waiting = u.Phase == phaseDownload
+				})
+				if ahead := time.Duration(n)*time.Second/quietSpeed - time.Since(start); !waiting && ahead > 0 {
+					time.Sleep(min(ahead, time.Second)) // 后台下载时限速，别影响正在打的游戏
 				}
 			})
 			if err != nil {
@@ -253,21 +311,76 @@ func (a *App) runUpdate(job *Update) error {
 		}
 		done += f.Size
 	}
+	b, _ := json.Marshal(stagedUpdate{Version: job.Version, Exe: job.exe, Files: job.changed})
+	return os.WriteFile(filepath.Join(a.appDir, updateDir, stagedFile), b, 0o644)
+}
 
-	a.setUpdate(func(u *Update) { u.Phase, u.Progress = phaseInstall, 100 })
+// install 换上已经下载好的新版本并重启程序。reconnect 表示重启后自动连回去。
+func (a *App) install(job Update, reconnect bool) {
 	time.Sleep(a.installPause) // 让界面来得及显示「正在安装」
+	a.mu.Lock()
+	login := resumeLogin{Username: a.username, Password: a.password, Mode: a.mode, Remember: a.settings.Remember}
+	a.mu.Unlock()
 	a.Disconnect("")
-	rollback, err := swapFiles(a.appDir, staged, filepath.Join(work, "old"), job.changed)
+	if !reconnect {
+		login = resumeLogin{}
+	}
+	exe, rollback, err := applyStaged(a.appDir)
 	if err == nil {
-		if err = a.relaunch(filepath.Join(a.appDir, filepath.FromSlash(job.exe))); err == nil {
+		if err = a.relaunch(exe, login); err == nil {
 			a.Quit()
-			return nil
+			return
 		}
 		rollback()
 	}
 	msg := "更新没有装上，已恢复原来的版本，可以继续使用（" + err.Error() + "）"
-	a.setState(stIdle, msg)
-	return errors.New(msg)
+	a.mu.Lock()
+	a.state, a.message = stIdle, msg
+	if a.update != nil {
+		a.update.Phase, a.update.Error = phaseError, msg
+	}
+	a.mu.Unlock()
+}
+
+// stagedUpdate 记在 updateDir/stagedFile 里，说明新文件已经全部下载并核对过。
+type stagedUpdate struct {
+	Version string         `json:"version"`
+	Exe     string         `json:"exe"`
+	Files   []manifestFile `json:"files"`
+}
+
+var errNothingStaged = errors.New("没有下载好的更新")
+
+// applyStaged 把下载好的文件换进程序目录，返回新的主程序。换之前再核对一次，缺了坏了都不换。
+func applyStaged(appDir string) (exe string, rollback func(), err error) {
+	work := filepath.Join(appDir, updateDir)
+	b, err := os.ReadFile(filepath.Join(work, stagedFile))
+	var st stagedUpdate
+	if err != nil || json.Unmarshal(b, &st) != nil || !newerVersion(st.Version, version) || !filepath.IsLocal(filepath.FromSlash(st.Exe)) {
+		return "", nil, errNothingStaged
+	}
+	os.Remove(filepath.Join(work, stagedFile)) // 只试一次，失败了就重新下载
+	for _, f := range st.Files {
+		rel := filepath.FromSlash(f.Path)
+		if !filepath.IsLocal(rel) || fileSHA256(filepath.Join(work, "new", rel)) != f.SHA256 {
+			return "", nil, errors.New("下载好的文件不完整，可能被杀毒软件删除了")
+		}
+	}
+	rollback, err = swapFiles(appDir, filepath.Join(work, "new"), filepath.Join(work, "old"), st.Files)
+	return filepath.Join(appDir, filepath.FromSlash(st.Exe)), rollback, err
+}
+
+// resumeLogin 是更新重启时交给新版本的登录信息，经管道传递，不写进文件，也不出现在命令行里。
+type resumeLogin struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Mode     string `json:"mode"`
+	Remember bool   `json:"remember"`
+}
+
+func readResumeLogin(r io.Reader) (l resumeLogin) {
+	json.NewDecoder(io.LimitReader(r, 1<<16)).Decode(&l)
+	return l
 }
 
 type countingReader struct {
@@ -372,8 +485,18 @@ func renameRetry(from, to string) (err error) {
 }
 
 // relaunch 启动新版本，让它接着用同一个端口和口令，这样已经打开的窗口会自动接上。
-func (a *App) relaunch(exe string) error {
-	return exec.Command(exe, "--resume", strconv.Itoa(a.port), a.token).Start()
+func (a *App) relaunch(exe string, login resumeLogin) error {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	b, _ := json.Marshal(login)
+	w.Write(b) // 很短，管道放得下，不会卡住
+	w.Close()
+	cmd := exec.Command(exe, "--resume", strconv.Itoa(a.port), a.token)
+	cmd.Stdin = r
+	return cmd.Start()
 }
 
 // cleanupUpdate 清理上次更新留下的旧文件。旧进程可能还没完全退出，所以多试几次。

@@ -347,7 +347,7 @@
   .routerValues button { font-size:13px; color:var(--accent); gap:5px }
   .routerValues svg { width:15px; height:15px }
   .routerLinks { margin:13px 0 0; gap:9px 12px; font-size:13px }
-  #cfAlert { background:var(--warm); color:var(--caution); font-size:13px; align-self:flex-start; white-space:normal; text-align:left; padding:7px 12px; min-height:34px; border:0 }
+  #cfAlert,#updAlert { background:var(--warm); color:var(--caution); font-size:13px; align-self:flex-start; white-space:normal; text-align:left; padding:7px 12px; min-height:34px; border:0 }
   #settingsDlg { width:min(608px,calc(100vw - 24px)); padding:0; overscroll-behavior:contain; scroll-padding:80px 0 110px }
   #settingsDlg .head,#settingsDlg .foot { padding:17px 26px; background:var(--surface); position:sticky; z-index:1 }
   #settingsDlg .head { top:0; border-bottom:1px solid var(--line) }
@@ -388,7 +388,7 @@
     .routerValues > div { grid-template-columns:56px minmax(0,1fr) auto; gap:4px }
     .routerValues code { font-size:14px }
     #settingsDlg .actions button { min-width:64px }
-    #cfAlert { max-width:90% }
+    #cfAlert,#updAlert { max-width:90% }
   }
   @media(max-width:370px) {
     .modes { grid-template-columns:1fr }
@@ -615,6 +615,18 @@
         <label class="tick"><input id="lan" type="checkbox">允许同一局域网里的其他电脑打开管理面板</label>
         <p class="hint">不勾选时，只能在这台电脑上打开。</p>
       </section>
+      <section class="group">
+        <div class="between"><h3>软件更新</h3><span id="updState" role="status"></span></div>
+        <p id="updMessage" class="muted"></p>
+        <ul id="updNotes" class="hint" hidden></ul>
+        <div class="flex">
+          <button type="button" id="updCheck">检查更新</button>
+          <button type="button" id="updInstall" hidden>立即安装</button>
+          <a class="help" id="updLink" href="https://github.com/luvxinc/VPN/releases/latest" target="_blank" rel="noopener noreferrer" hidden>下载安装包</a>
+        </div>
+        <label class="tick"><input id="autoUpdate" type="checkbox">有新版本时，等没人在线了自动安装</label>
+        <p class="hint">更新来自 GitHub，安装前会核对签名。服务端更新后，朋友的客户端会跟着自动更新。</p>
+      </section>
     </fieldset>
     <div class="foot">
       <p id="settingsErr" class="error" role="alert"></p>
@@ -724,6 +736,7 @@
         <div><dt>在线设备</dt><dd><strong id="devices"></strong>台</dd></div>
       </dl>
       <button id="cfAlert" aria-haspopup="dialog" hidden>Cloudflare 自动更新失败，打开设置查看原因 →</button>
+      <button id="updAlert" aria-haspopup="dialog" hidden></button>
       <p id="serviceErr" class="error" role="alert" hidden></p>
     </div>
   </div>
@@ -807,7 +820,9 @@
   <div class="kv">
     <span class="muted">用户名</span><code id="iUser"></code><button class="plain" aria-label="复制用户名" data-copy="iUser">复制</button>
     <span class="muted">密码</span><code id="iPass"></code><button class="plain" aria-label="复制密码" data-copy="iPass">复制</button>
+    <span class="muted">服务器地址</span><code id="iAddr"></code><button class="plain" aria-label="复制服务器地址" data-copy="iAddr">复制</button>
   </div>
+  <p class="hint">从这个面板下载的客户端已经自带服务器地址。朋友用的是通用版客户端时，才需要填它。</p>
   <details id="advanced"><summary>第三方客户端导入链接</summary><code id="iLink"></code><button class="plain" data-copy="iLink"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>复制链接</button></details>
   <div id="manual" tabindex="0" hidden></div>
   <div class="actions"><span id="copyStatus" role="status"></span><button class="primary" data-copy="both"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>一起复制</button></div>
@@ -925,7 +940,7 @@ function showLogin(message = '') {
   clearInterval(timer); timer = null; onlineOnly = false;
   pendingPaint = null;
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  $('setup').hidden = $('cfAlert').hidden = true;
+  $('setup').hidden = $('cfAlert').hidden = $('updAlert').hidden = true;
   settingsRead++; reading = false;
   document.title = '管理面板 · Moneypower VPN';
   const newLogin = $('login').hidden;
@@ -1140,6 +1155,7 @@ function render(next) {
     if (changes.length) put($('changes'),changes.join('，'));
   }
   state = {server:s, users};
+  updateSoftware(s);
   put($('serverVersion'),'v'+s.version+' · '+s.released+' 发布');
   put($('adminName'),s.admin_user);
   $('health').classList.toggle('danger',!s.hysteria_ok && !!s.hysteria_err);
@@ -1184,20 +1200,21 @@ function openUser(u) {
   show($('userDlg'),u?$('fNote'):$('fName'));
 }
 function openInfo(u) {
-  put($('iUser'),u.username); put($('iPass'),u.password); put($('iLink'),u.link);
+  put($('iUser'),u.username); put($('iPass'),u.password); put($('iAddr'),state.server.address); put($('iLink'),u.link);
   $('advanced').open = false;
   $('manual').hidden = true;
   put($('copyStatus'),'');
   show($('infoDlg'));
 }
 $('infoDlg').addEventListener('close', () => {
-  for (const name of ['iUser','iPass','iLink','manual']) put($(name),'');
+  for (const name of ['iUser','iPass','iAddr','iLink','manual']) put($(name),'');
 });
 for (const button of document.querySelectorAll('[data-copy]')) {
   button.onclick = async () => {
     const id = button.dataset.copy;
     const value = id === 'both' ?
       'Moneypower VPN\n用户名：'+$('iUser').textContent+'\n密码：'+$('iPass').textContent+
+      '\n服务器地址：'+$('iAddr').textContent+'（客户端问你的时候才需要填）'+
       '\n解压后打开 Windows 客户端，输入用户名和密码，选择线路并点击「连接」，系统询问权限时点「是」。'
       : $(id).textContent;
     $('manual').hidden = true;
@@ -1535,6 +1552,40 @@ function updateCloudStatus(cf) {
   put($('cfLast'),'上次检查　'+(cf.checked_at ? when(cf.checked_at) : '尚未检查')+
     (cf.dns_ip ? '　当前指向 '+cf.dns_ip : ''));
 }
+let runningVersion = '';
+function updateSoftware(s) {
+  if (runningVersion && runningVersion !== s.version) return location.reload(); // 服务端刚更新完，页面也换成新的
+  runningVersion = s.version;
+  const u = s.update, v = 'v'+u.version, failed = u.state === 'error';
+  const labels = {available:'有新版本',downloading:'正在下载',waiting:'等待安装',installing:'正在安装',manual:'需要手动安装',error:'检查失败'};
+  const messages = {
+    available:v+' 可以安装了。', downloading:'正在下载 '+v+'。', installing:'正在换用 '+v+'，页面会自动刷新。',
+    waiting:v+' 已经下载好，等没人在线满一分钟就自动安装。', error:u.error,
+    manual:(u.error || v+' 换了转发程序，需要重新运行一次安装包。')+'账号和设置都会保留。'};
+  const alerts = {available:'有新版本 '+v+'，打开设置安装 →', waiting:'新版本 '+v+' 等没人在线时自动安装 →', manual:'新版本 '+v+' 需要手动安装 →'};
+  put($('updAlert'),alerts[u.state] || '');
+  $('updAlert').hidden = !alerts[u.state];
+  put($('updState'),labels[u.state] || (u.checked_at ? '已是最新' : ''));
+  $('updState').className = failed ? 'danger' : u.checked_at && !labels[u.state] ? 'online' : 'muted';
+  put($('updMessage'),'当前 v'+s.version+' · '+s.released+' 发布。'+(messages[u.state] || (u.checked_at ? '上次检查　'+when(u.checked_at) : '')));
+  const notes = labels[u.state] && !failed ? u.notes || [] : [];
+  $('updNotes').hidden = !notes.length;
+  if ($('updNotes').dataset.v !== u.version+notes.length) {
+    $('updNotes').dataset.v = u.version+notes.length;
+    $('updNotes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'),{textContent:n})));
+  }
+  $('updInstall').hidden = !['available','waiting'].includes(u.state);
+  put($('updInstall'),s.online_total ? '立即安装（会断开 '+s.online_total+' 台在线设备）' : '立即安装');
+  $('updLink').hidden = u.state !== 'manual';
+  $('updCheck').hidden = !['none','error','manual'].includes(u.state);
+}
+async function askUpdate(install) {
+  put($('updState'),install ? '正在安装' : '正在检查');
+  try { await api('POST','/api/update',{install}); setTimeout(refresh,2500); }
+  catch (err) { put($('settingsErr'),err.message); }
+}
+$('updCheck').onclick = () => askUpdate(false);
+$('updInstall').onclick = () => askUpdate(true);
 async function readSettings(open = false) {
   if (saving || (!open && reading)) return;
   const ticket = ++settingsRead;
@@ -1548,6 +1599,7 @@ async function readSettings(open = false) {
     $('host').value = data.public_host;
     $('port').value = data.public_port;
     $('lan').checked = data.lan_access;
+    $('autoUpdate').checked = data.auto_update;
     autoPreference = data.cloudflare.auto;
     put($('detectedIP'),'检测到的公网 IP　'+(data.network?.public_ip || '未检测到'));
     put($('settingsErr'),'');
@@ -1568,7 +1620,7 @@ function openSettings() {
   show(settingsDlg,$('settingsTitle'));
   readSettings(true);
 }
-$('settingsBtn').onclick = $('cfAlert').onclick = openSettings;
+$('settingsBtn').onclick = $('cfAlert').onclick = $('updAlert').onclick = openSettings;
 settingsDlg.addEventListener('close',() => {
   if (settingsDlg.open) return;
   settingsCloud.reset(); original = null;
@@ -1610,6 +1662,7 @@ function settingsPatch() {
   if (host !== original.public_host) patch.public_host = host;
   if (Number(port) !== original.public_port) patch.public_port = Number(port);
   if ($('lan').checked !== original.lan_access) patch.lan_access = $('lan').checked;
+  if ($('autoUpdate').checked !== original.auto_update) patch.auto_update = $('autoUpdate').checked;
   if (tokenAction === 'clear') cloud.clear_token = true;
   else if (token) cloud.token = token;
   else if (tokenAction === 'replace' || ($('cfAuto').checked && !cf.has_token)) {

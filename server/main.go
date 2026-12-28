@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -113,12 +115,15 @@ func cmdProfile(args []string) {
 func cmdPublish(args []string) {
 	fs := flag.NewFlagSet("publish", flag.ExitOnError)
 	base := fs.String("base", "client/dist/client-base", "客户端底包")
-	profile := fs.String("profile", "client/profile.json", "连接信息")
+	profile := fs.String("profile", "client/profile.json", "连接信息；留空则生成不带服务器的通用版")
 	out := fs.String("out", "client/dist/release", "输出目录")
 	fs.Parse(args)
-	p, err := os.ReadFile(*profile)
-	if err != nil {
-		fatal("%v", err)
+	var p []byte
+	if *profile != "" {
+		var err error
+		if p, err = os.ReadFile(*profile); err != nil {
+			fatal("%v", err)
+		}
 	}
 	if _, err := publishClient(*base, *out, p); err != nil {
 		fatal("%v", err)
@@ -174,9 +179,21 @@ func cmdRun(args []string) {
 	dir := fs.String("dir", "data", "数据目录")
 	asService := fs.Bool("service", false, "作为 Windows 服务运行（由安装程序设置）")
 	basePort := fs.Int("base-port", 28080, "首次启动时使用的本地 TCP 端口起始值")
+	child := fs.Bool("child", false, "由安装目录里的程序作为子进程启动（自动更新后的新版本）")
+	home := fs.String("home", "", "安装目录，默认是程序所在的目录")
 	fs.Parse(args)
 	log.SetFlags(log.LstdFlags)
-	runAsService(*asService, *dir, func(ctx context.Context) {
+	if *home == "" {
+		self, err := os.Executable()
+		if err != nil {
+			fatal("%v", err)
+		}
+		*home = filepath.Dir(self)
+	}
+	upd := newUpdater(*dir, *home)
+	run := func(parent context.Context) {
+		ctx, stop := context.WithCancel(parent)
+		defer stop()
 		if _, err := os.Stat(configPath(*dir)); os.IsNotExist(err) {
 			_, err := runInit(initOptions{Dir: *dir, PublicPort: 443, SNI: "www.bing.com", AdminUser: "admin", BasePort: *basePort})
 			if err != nil {
@@ -185,7 +202,8 @@ func cmdRun(args []string) {
 			}
 			log.Printf("首次启动：在这台电脑上打开 http://127.0.0.1:%d 完成设置", *basePort)
 		}
-		sup := newSupervisor(*dir)
+		go upd.Run(ctx, stop)
+		sup := newSupervisor(*dir, *home)
 		supDone := make(chan struct{})
 		var prev *Admin
 		first := true
@@ -195,7 +213,7 @@ func cmdRun(args []string) {
 					go func() { sup.Run(ctx); close(supDone) }()
 				}
 				first = false
-			}, sup)
+			}, sup, upd)
 			if err != nil {
 				log.Printf("启动失败: %v", err)
 				select {
@@ -210,11 +228,21 @@ func cmdRun(args []string) {
 			<-supDone
 		}
 		log.Printf("已退出")
+	}
+	runAsService(*asService, *dir, func(ctx context.Context) {
+		if *child { // 标准输入关闭，说明底座要我们退出，或者它自己没了
+			ctx, stop := context.WithCancel(ctx)
+			defer stop()
+			go func() { io.Copy(io.Discard, os.Stdin); stop() }()
+			run(ctx)
+			return
+		}
+		runBase(ctx, *dir, *home, run)
 	})
 }
 
 // serve 用当前配置运行面板，直到 ctx 结束或者设置被修改。prev 是上一轮的面板，用来保留登录状态。
-func serve(parent context.Context, dir string, prev *Admin, ready func(*Config), sup *Supervisor) (*Admin, error) {
+func serve(parent context.Context, dir string, prev *Admin, ready func(*Config), sup *Supervisor, upd *Updater) (*Admin, error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	cfg, err := loadConfig(dir)
@@ -243,7 +271,8 @@ func serve(parent context.Context, dir string, prev *Admin, ready func(*Config),
 	}
 	eng := newEngine(dir, store, sess, newHyClient(cfg.StatsURL, cfg.StatsSecret))
 	admin := newAdmin(dir, cfg, store, eng)
-	admin.reload = cancel
+	admin.reload, admin.updater = cancel, upd
+	upd.watch(eng)
 	if prev != nil {
 		admin.sessions, admin.loginFails, admin.net = prev.sessions, prev.loginFails, prev.net
 	}

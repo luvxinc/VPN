@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -107,6 +108,14 @@ func uiMain(resume instanceInfo) error {
 	if !resuming && showExisting(dataDir) {
 		return nil
 	}
+	if !resuming { // 上次下载好了更新但没来得及装（比如直接关机了），现在装上再打开
+		if exe, rollback, err := applyStaged(appDir); err == nil {
+			if exec.Command(exe).Start() == nil {
+				return nil
+			}
+			rollback()
+		}
+	}
 	profile, err := loadProfile(appDir)
 	if err != nil {
 		return fmt.Errorf("%w\n\n请把整个文件夹完整解压后再运行，不要只拿出 exe。", err)
@@ -119,8 +128,10 @@ func uiMain(resume instanceInfo) error {
 		return err
 	}
 
+	var login resumeLogin
 	if resuming {
 		app.token = resume.Token
+		login = readResumeLogin(os.Stdin)
 	}
 	ln, err := listenLocal(resume.Port)
 	if err != nil {
@@ -158,7 +169,17 @@ func uiMain(resume instanceInfo) error {
 		openUI(app.uiURL(port))
 	}
 
+	if login.Password != "" { // 更新前是连着的，自动连回去
+		go app.Connect(login.Username, login.Password, login.Mode, login.Remember)
+	}
+
 	<-app.quit
 	app.Disconnect("")
+	app.mu.Lock()
+	staged := app.update != nil && app.update.Phase == phaseStaged
+	app.mu.Unlock()
+	if staged {
+		applyStaged(appDir) // 退出时顺手装上，下次打开就是新版本
+	}
 	return nil
 }

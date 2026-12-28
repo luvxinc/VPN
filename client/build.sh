@@ -51,6 +51,8 @@ if [ "${1:-}" = "--base" ]; then rm -rf dist/client-base; else rm -rf dist; fi  
 mkdir -p "$STAGE/rules"
 
 echo "编译 ${EXE}（版本 ${VERSION}，${RELEASED}）..."
+bash ../scripts/winres.sh rsrc_windows_amd64.syso "$EXE" "Moneypower VPN" "$VERSION"
+trap 'rm -f rsrc_windows_amd64.syso' EXIT
 ( cd .. && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
     -ldflags "-H=windowsgui -s -w -X main.version=$VERSION -X main.released=$RELEASED" -o "client/$STAGE/$EXE" ./client/ )
 
@@ -69,6 +71,7 @@ text = f"""Moneypower VPN {version} 使用说明（{released} 发布）
 1. 把整个 Moneypower VPN 文件夹解压到桌面或「文档」里
    （不要在压缩包里直接双击，也不要只拿出 MoneypowerVPN.exe）。
 2. 双击 MoneypowerVPN.exe，输入管理员给你的用户名和密码，点「连接」。
+   如果先问你服务器地址，把管理员发来的地址整段粘贴进去，点「保存」。
 3. 系统会弹出「是否允许此应用对你的设备进行更改」，点「是」。
    这是因为要创建一块虚拟网卡，必须有管理员权限。
 4. 看到「已连接」就好了。关闭窗口不会断开；想再打开界面，重新双击 MoneypowerVPN.exe。
@@ -80,14 +83,20 @@ text = f"""Moneypower VPN {version} 使用说明（{released} 发布）
 3. 游戏期间不要断开 VPN，也不要切换线路模式。
 4. 打完先退出游戏和战网，再断开 VPN。
 5. 不要和别的 VPN、加速器同时开。
-这样做是为了让游戏服务器从头到尾看到的都是同一个美国宽带地址。
-同一个账号的登录地在中国和美国之间来回跳，容易触发账号安全验证。
+6. VPN 掉线或断开时，程序会立刻关闭魔兽世界（包括 Forever、正式服和怀旧服）和战网，
+   免得它们用你的真实地址重新连上去。重新连上 VPN 之后再打开游戏。
+这样做是为了让游戏服务器从头到尾看到的都是同一个地址。
+同一个账号的登录地在不同国家之间来回跳，容易触发账号安全验证。
 
-三、更新
-有新版本时，连上以后界面会自动提示，点「立即更新」就行。
-安装时 VPN 会断开几秒并自动重新打开，之后重新点一次「连接」。正在打游戏请先点「稍后」。
+三、更换服务器
+点窗口上方服务器名字旁边的「更改」，粘贴管理员给你的服务器地址，点「保存」。
+地址要完整，包括 # 后面的校验码：它用来确认连上的是真服务器，不是别人冒充的。
 
-四、常见问题
+四、更新
+不用管它：有新版本时会在后台慢慢下载，不影响打游戏；断开 VPN 或退出程序时自动安装。
+想马上更新就点「立即更新」：VPN 会断开几秒再自动连回去，魔兽世界和战网会被关闭。
+
+五、常见问题
 - 第一次运行提示「Windows 已保护你的电脑」：点「更多信息」，再点「仍要运行」。
   这是因为程序没有购买代码签名证书，不是病毒。
 - 杀毒软件（360、火绒等）拦截或删除了 sing-box.exe：把 Moneypower VPN 文件夹加入信任，重新解压一次。
@@ -96,9 +105,11 @@ text = f"""Moneypower VPN {version} 使用说明（{released} 发布）
 - 提示「连不上服务器」：先确认自己能正常上网，过一会儿再试；一直不行请联系管理员。
 - 连上以后国内网站变慢：这是「全局」模式的正常现象。不打游戏时可以换成「国内直连」。
 
-五、这个程序做了什么、没做什么
+六、这个程序做了什么、没做什么
 - 它只在系统里加了一块虚拟网卡，把网络流量加密后转发到服务器，和公司用的 VPN 是同一类东西。
 - 它不会读取、修改或注入任何游戏程序，也不会改动游戏文件和网络数据包的内容。
+  唯一和游戏有关的动作，是 VPN 断开时关闭魔兽世界和战网，和你在任务管理器里点「结束任务」一样。
+- 它不会开机自动运行。点「退出程序」之后，后台什么都不留。
 - 转发流量的核心是开源软件 sing-box {sb}（未经修改的官方发布版），
   源代码见 https://github.com/SagerNet/sing-box ，许可证见 LICENSE-sing-box.txt。
 """
