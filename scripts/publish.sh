@@ -54,16 +54,39 @@ with open("build/release-notes.md", "w", encoding="utf-8") as f:
 PY
 go run ./scripts/sign sign "$KEY" "$P/update.json" > "$P/update.json.sig"
 
-# 发布出去的东西任何人都能下载：确认里面没有自己服务器的地址
-if [ -f .env ]; then
-  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-  for z in "$P"/*.zip; do mkdir "$T/$(basename "$z")"; unzip -q "$z" -d "$T/$(basename "$z")"; done
-  cp -R "$W/mac" "$W/win" "$P/update.json" "$T/"
-  while IFS='=' read -r k v; do
-    case $k in VPN_SSH|VPN_PUBLIC_HOST) for s in "$v" "${v#*@}" "${v%@*}"; do
-      [ ${#s} -lt 6 ] || ! grep -rqF -- "$s" "$T" || die "发布的文件里有 $k 的内容，已停止"; done ;; esac
-  done < .env
-fi
+# 发布出去的东西任何人都能下载：确认里面没有自己服务器的地址，也没有签名私钥
+python3 - "$P" "$W/mac" "$W/win" "$KEY" <<'PY'
+import os, sys, zipfile
+out, *dirs, key = sys.argv[1:]
+secrets = {"签名私钥": open(key, "rb").read().strip()}
+for line in open(".env", encoding="utf-8") if os.path.exists(".env") else []:
+    k, _, v = line.strip().partition("=")
+    if k in ("VPN_SSH", "VPN_PUBLIC_HOST"):
+        for part in {v, *v.split("@")}:
+            if len(part) >= 6:
+                secrets[k + " 的一部分 " + str(len(secrets))] = part.encode()
+def contents():
+    for d in dirs:
+        for root, _, names in os.walk(d):
+            for n in names:
+                yield os.path.join(root, n), open(os.path.join(root, n), "rb").read()
+    for n in os.listdir(out):
+        path = os.path.join(out, n)
+        yield path, open(path, "rb").read()
+        if n.endswith(".zip"):
+            z = zipfile.ZipFile(path)
+            for e in z.namelist():
+                yield f"{n}/{e}", z.read(e)
+checked = 0
+for name, data in contents():
+    checked += 1
+    for what, s in secrets.items():
+        if s in data:
+            sys.exit(f"错误: {name} 里有{what}，已停止发布")
+    if name.endswith("profile.json"):
+        sys.exit(f"错误: {name} 是某台服务器的连接信息，已停止发布")
+print(f"  已检查 {checked} 个文件，没有服务器地址和私钥")
+PY
 ls -lh "$P" | awk 'NR>1{print "  " $5, $NF}'
 if [ "${1:-}" = "--local" ]; then exit 0; fi
 
